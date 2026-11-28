@@ -38,6 +38,8 @@ module Phlex
       #                       `transaction: false` and runs without the
       #                       endpoint's transaction (issue #481), else true.
       ActionInfo = Data.define(:name, :params, :source_location, :definition, :authorization_skip, :transaction) do
+        def initialize(name:, params:, source_location:, definition:, authorization_skip:, transaction: true) = super
+
         # Was any authorization method (or mark_authorized!) called directly in
         # the method body? Heuristic — a Prism scan of `definition`. False when
         # the definition is unavailable.

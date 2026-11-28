@@ -131,7 +131,8 @@ module Phlex
 
       # Mark targets PENDING and let the app's own job settle them (issue #248).
       # For an action that ENQUEUES the work rather than doing it: the endpoint
-      # renders the reply inside the transaction while the queue publishes on
+      # renders the reply inside the transaction (unless the action is declared
+      # `transaction: false`) while the queue publishes on
       # commit, so a `reply.morph` after an enqueue is guaranteed to draw the
       # pre-job world. This replies truthfully instead.
       #

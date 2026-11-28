@@ -9,6 +9,7 @@
 #   write_then_raise / …_untransacted           — write, then raise Boom
 #   rename_unguarded_untransacted               — write, authorize nothing
 #   rename_marked_untransacted                  — mark_authorized!, then write
+#   rename_authorized_untransacted              — authorize! (intercepted), then write
 #   rename_skipped_untransacted                 — per-action skip_verify_authorized
 class TransactionProbeComponent < ApplicationComponent
   include Phlex::Reactive::Component
@@ -23,6 +24,7 @@ class TransactionProbeComponent < ApplicationComponent
   action :write_then_raise_untransacted, params: { title: :string }, transaction: false
   action :rename_unguarded_untransacted, params: { title: :string }, transaction: false
   action :rename_marked_untransacted, params: { title: :string }, transaction: false
+  action :rename_authorized_untransacted, params: { title: :string }, transaction: false
   action :rename_skipped_untransacted, params: { title: :string }, transaction: false
 
   skip_verify_authorized :rename_skipped_untransacted
@@ -46,6 +48,11 @@ class TransactionProbeComponent < ApplicationComponent
     @todo.update!(title:)
   end
 
+  def rename_authorized_untransacted(title:)
+    authorize!
+    @todo.update!(title:)
+  end
+
   def rename_skipped_untransacted(title:)
     @todo.update!(title:)
   end
@@ -54,17 +61,21 @@ class TransactionProbeComponent < ApplicationComponent
     li(id:, **reactive_attrs) { "#{@todo.title} open_transactions=#{@open_transactions.inspect}" }
   end
 
+  # The app-side authorization helper the interceptor wraps (as in
+  # AuthorizedTodoComponent): a non-raising return marks the window.
+  def authorize! = true # rubocop:disable Naming/PredicateMethod
+
   private
 
   # The value the template renders, and the action's return value (which the
-  # endpoint ignores, but an around_action wrapper receives).
+  # endpoint ignores, but an around_action wrapper receives). No authorization
+  # call: the dummy runs with verify_authorized off, and run_reactive opens no
+  # tracking window a mark would be scoped to.
   def record_depth
-    mark_authorized!
     @open_transactions = ::ActiveRecord::Base.connection.open_transactions
   end
 
   def write_and_raise(title)
-    mark_authorized!
     @todo.update!(title:)
     raise Boom, "after the write"
   end

@@ -320,6 +320,14 @@ RSpec.describe Phlex::Reactive::Inspector do
     it "is true for an action declared without the option" do
       expect(action_for(TransactionProbeComponent, :probe).transaction).to be(true)
     end
+
+    it "defaults to true for a caller that builds an ActionInfo without it" do
+      info = Phlex::Reactive::Inspector::ActionInfo.new(
+        name: :x, params: {}, source_location: nil, definition: nil, authorization_skip: nil
+      )
+
+      expect(info.transaction).to be(true)
+    end
   end
 
   describe ".find (fuzzy match)" do

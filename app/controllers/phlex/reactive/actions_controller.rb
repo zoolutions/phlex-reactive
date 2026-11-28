@@ -396,7 +396,8 @@ module Phlex
       end
 
       # Fold the registered around_action wrappers around `block`, innermost being
-      # the transactioned action. The empty-stack fast path is a bare `yield` —
+      # the action (in its transaction unless declared `transaction: false`).
+      # The empty-stack fast path is a bare `yield` —
       # the default request gains only one Array#empty? check. Each wrapper is
       # called with the frozen ActionContext and the continuation as its block, so
       # a well-behaved wrapper returns action.call's value and the action's

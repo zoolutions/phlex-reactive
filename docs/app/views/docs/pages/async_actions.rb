@@ -230,7 +230,10 @@ module Views
               and the endpoint runs your action inside a transaction — so the
               enqueue (and its `serialize`) happens *after* the block has exited.
               The capture is therefore at job **instantiation**, which is
-              synchronous inside the block either way. Nothing to configure.
+              synchronous inside the block either way. Nothing to configure. An
+              action declared `transaction: false` (see
+              [Actions & events](/docs/actions-events)) has no endpoint
+              transaction, so its enqueue happens at once, still inside the block.
 
               **A job that raises still clears the pending state — when it can
               attribute it.** The `job:`/`args:` form enqueues one job per record

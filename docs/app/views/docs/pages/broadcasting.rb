@@ -469,8 +469,11 @@ module Views
         def transactional
           DocsUI::Section('Transactional broadcasts (with pgbus)') do
             md <<~MD
-              The action endpoint runs your action inside a transaction. With pgbus,
-              broadcasts defer to `after_commit`, so:
+              The action endpoint runs your action inside a transaction (unless it
+              is declared `transaction: false`, see
+              [Actions & events](/docs/actions-events); then the action's own
+              transactions are the ones that count). With pgbus, broadcasts defer
+              to `after_commit`, so:
 
               - A broadcast inside a transaction that **rolls back never fires** — *and*
                 the DB change is undone. No phantom UI update for a change that didn't

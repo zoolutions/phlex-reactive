@@ -84,10 +84,18 @@ RSpec.describe "action transaction: false (issue #481)", type: :request do
       end
 
       it "renders no reply for that action" do
+        # The reply would re-render the component (the implicit self-replace).
+        expect_any_instance_of(TransactionProbeComponent).not_to receive(:view_template) # rubocop:disable RSpec/AnyInstance
+
         expect { post_probe("rename_unguarded_untransacted", params: { title: "sneaky" }) }
           .to raise_error(Phlex::Reactive::AuthorizationNotVerified)
+      end
 
-        expect(response).to be_nil
+      it "answers 200 for an action that calls an intercepted authorization method" do
+        post_probe("rename_authorized_untransacted", params: { title: "authorized" })
+
+        expect(response).to have_http_status(:ok)
+        expect(todo.reload.title).to eq("authorized")
       end
 
       it "answers 200 for an action that calls mark_authorized!" do
@@ -103,6 +111,42 @@ RSpec.describe "action transaction: false (issue #481)", type: :request do
         expect(response).to have_http_status(:ok)
         expect(todo.reload.title).to eq("skipped")
       end
+    end
+  end
+
+  describe "a controller subclass that overrides transaction_wrapper" do
+    let(:subclass) do
+      Class.new(Phlex::Reactive::ActionsController) do
+        attr_reader :wrapped
+
+        def transaction_wrapper(&)
+          (@wrapped ||= []) << true
+          super
+        end
+      end
+    end
+
+    # The subclass's own run_action_wrapped, the method the endpoint calls with
+    # the resolved component (the around_action stack is empty here).
+    def run_in(controller, action)
+      component = TransactionProbeComponent.new(todo:)
+      controller.send(:run_action_wrapped, component, TransactionProbeComponent.reactive_actions[action], {})
+    end
+
+    it "does not call the override for a transaction: false action" do
+      controller = subclass.new
+
+      run_in(controller, :probe_untransacted)
+
+      expect(controller.wrapped).to be_nil
+    end
+
+    it "calls the override for a default action" do
+      controller = subclass.new
+
+      run_in(controller, :probe)
+
+      expect(controller.wrapped).to eq([true])
     end
   end
 
