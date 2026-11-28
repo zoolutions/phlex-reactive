@@ -131,11 +131,13 @@ module Views
 
               What waits upstream:
 
-              - **Signing and verifying tokens.** `ActiveSupport::MessageVerifier`
-                cannot be built or used outside the main Ractor (its codec's class
-                attributes and `Messages::Metadata::ENVELOPE_SERIALIZERS` are not
-                shareable). A reactive root that carries a token (state or
-                actions) signs it as it renders, so it renders on the main Ractor only.
+              - **Signing and verifying tokens.** On Rails 8.1,
+                `ActiveSupport::MessageVerifier` cannot be built or used outside the
+                main Ractor (its codec's class attributes and
+                `Messages::Metadata::ENVELOPE_SERIALIZERS` are not shareable). A
+                reactive root that carries a token (state or actions) signs it as it
+                renders, so there it renders on the main Ractor only. On Rails main,
+                `Rails.application.ractorize!` makes the verifier shareable.
               - **The endpoint.** Rails controllers keep class state of their own,
                 and Rails' Ractor support is still landing
                 ([rails/rails#58306](https://github.com/rails/rails/pull/58306) and its follow-ups).

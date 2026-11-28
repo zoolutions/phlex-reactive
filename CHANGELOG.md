@@ -15,10 +15,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Ruby 3.3 or later. Apps on Phlex 2 keep working, and CI runs both (the new
   `Ruby 4.0 / Phlex 2` job, `gemfiles/phlex2.gemfile`). On Phlex 3 a component
   that is not reactive renders inside a non-main Ractor (yippee-fun/phlex#1067),
-  and the Ractor canary's render example passes. A reactive root that carries
-  a token (state or actions) still renders on the main Ractor only: it signs
-  the token through `ActiveSupport::MessageVerifier`. `phlex_reactive:doctor`
-  no longer lists Phlex rendering as a Ractor blocker on Phlex 3.
+  and the Ractor canary's render example passes. On Rails 8.1 a reactive root
+  that carries a token (state or actions) still renders on the main Ractor
+  only: it signs the token through `ActiveSupport::MessageVerifier`, which
+  ActiveSupport 8.1 cannot use there. On Rails main, `Rails.application.ractorize!`
+  makes the verifier shareable: the ractorize lane's bundle, with the unreleased
+  fixes it waits on, served `/counter` and a reactive action from a non-main
+  Ractor (#484). `phlex_reactive:doctor` no longer lists Phlex rendering as a
+  Ractor blocker on Phlex 3.
 
 ### Changed
 

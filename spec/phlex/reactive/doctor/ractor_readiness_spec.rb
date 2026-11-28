@@ -19,6 +19,8 @@ RSpec.describe Phlex::Reactive::Doctor, "#ractor_readiness_check" do
     expect(result).to be_ok
     expect(result.name).to eq(:ractor_readiness)
     expect(result.message).to include("finalized", "MessageVerifier")
+    # Phlex 3 renders on any Ractor; Phlex 2 still blocks rendering.
+    expect(result.message.include?("Phlex 2 rendering")).to eq(!Phlex.respond_to?(:__attribute_cache__))
   end
 
   it "is advisory without eager loading" do
