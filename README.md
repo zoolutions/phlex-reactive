@@ -439,7 +439,7 @@ and only the import map can resolve one to another (issue #57).
 **One or the other.** Each entry carries its own copy of the client's state.
 Loading both logs `the client was loaded twice` to the console.
 
-**Requirements:** Rails 7.1+, Phlex 2 or 3 (`phlex-rails`; Phlex 3 needs Rails 8.0+), Turbo 8+ (for morphing),
+**Requirements:** Ruby 3.4+, Rails 7.1+, Phlex 2 or 3 (`phlex-rails`; Phlex 3 needs Rails 8.0+ and, while it is in beta, `gem "phlex-rails", "3.0.0.beta1"`), Turbo 8+ (for morphing),
 and a Phlex `ApplicationComponent` base class. pgbus is optional but recommended
 for broadcasting.
 

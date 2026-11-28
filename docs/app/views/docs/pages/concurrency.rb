@@ -134,8 +134,8 @@ module Views
               - **Signing and verifying tokens.** `ActiveSupport::MessageVerifier`
                 cannot be built or used outside the main Ractor (its codec's class
                 attributes and `Messages::Metadata::ENVELOPE_SERIALIZERS` are not
-                shareable). A reactive root signs its token as it renders, so it
-                renders on the main Ractor only.
+                shareable). A reactive root that carries a token (state or
+                actions) signs it as it renders, so it renders on the main Ractor only.
               - **The endpoint.** Rails controllers keep class state of their own,
                 and Rails' Ractor support is still landing
                 ([rails/rails#58306](https://github.com/rails/rails/pull/58306) and its follow-ups).
