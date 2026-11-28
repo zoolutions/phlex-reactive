@@ -6,6 +6,35 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`action :name, transaction: false` runs one action without the endpoint's
+  transaction (#481).** For an action that waits on something slow that is not
+  the database (a remote HTTP API), which until now held a transaction and its
+  connection open for the whole wait. `transaction:` defaults to `true`, takes
+  only `true` or `false` (anything else raises `ArgumentError` at class load) and
+  is inherited with the action; every other action keeps the transaction. Only
+  the endpoint's own wrapper is skipped: an overridden `transaction_wrapper` is
+  not called for the action, and a transaction opened further out is untouched.
+  `verify_authorized` still raises after an action that never authorized, but
+  the endpoint has nothing to roll back, so its writes stay (unless a
+  transaction opened outside the endpoint rolls them back): authorize before any
+  side effect. `around_action`, `reply.defer` and `reply.pending` behave as before;
+  `run_reactive` honours the flag; the action inventory (`phlex_reactive:actions`,
+  `find`, the MCP tools) shows it as `(no endpoint transaction)` /
+  `transaction: false`.
+  `Component::ActionDefinition` gains a `transaction` member that defaults to
+  `true`, so existing `ActionDefinition.new(name:, params:, schema:)` callers
+  keep working.
+
+### Fixed
+
+- **`run_reactive` scopes an authorization mark to the action (#481).** A
+  `mark_authorized!` (or an intercepted authorization call) inside an action
+  driven by the test helper stayed set on the thread, so a later example could
+  see a stale mark. The driver now opens the same tracking window the endpoint
+  does; it still does not run `verify_authorized` itself.
+
 ## [0.18.0] - 2026-11-16
 
 ### Added

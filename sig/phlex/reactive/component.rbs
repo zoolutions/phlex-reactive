@@ -6,6 +6,9 @@ module Phlex
         attr_reader name: Symbol
         attr_reader params: Hash[Symbol | String, untyped]
         attr_reader schema: ParamSchema
+        attr_reader transaction: bool
+
+        def initialize: (name: Symbol, params: Hash[Symbol | String, untyped], schema: ParamSchema, ?transaction: bool) -> void
       end
 
       class ComputeDefinition < ::Data
@@ -45,7 +48,7 @@ module Phlex
           def from_identity: (Hash[String, untyped] payload) -> untyped
 
           # --- actions ---
-          def action: (Symbol | String name, ?params: Hash[Symbol | String, untyped] | Symbol) -> ActionDefinition
+          def action: (Symbol | String name, ?params: Hash[Symbol | String, untyped] | Symbol, ?transaction: bool) -> ActionDefinition
           def reactive_actions: () -> Hash[Symbol, ActionDefinition]
           def reactive_action: (untyped name) -> bot
           def reactive_action?: (untyped name) -> bot

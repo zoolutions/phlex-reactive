@@ -151,7 +151,9 @@ module Views
               - **Transactional.** The defer directive rides the reply, which renders
                 only after the action's transaction **committed**. A rollback (or a
                 denied action) takes the error path and emits **no** directive — a
-                deferred render can never leak a change that didn't happen.
+                deferred render can never leak a change that didn't happen. (An
+                action declared `transaction: false` has no endpoint transaction:
+                an error still emits no directive, but the endpoint rolls back nothing it wrote.)
               - **Actor-scoped.** The deferred render reaches only the acting user;
                 it is never echoed to peers. Cross-tab updates keep going through
                 `broadcast_to`, exactly as before.

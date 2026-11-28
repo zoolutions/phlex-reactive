@@ -34,7 +34,12 @@ module Phlex
       #   * authorization_skip — :class (a bare skip_verify_authorized, own or
       #                       inherited), :action (this action is named in one),
       #                       or nil. The author's declared opt-out (issue #278).
-      ActionInfo = Data.define(:name, :params, :source_location, :definition, :authorization_skip) do
+      #   * transaction       — false when the action is declared
+      #                       `transaction: false` and runs without the
+      #                       endpoint's transaction (issue #481), else true.
+      ActionInfo = Data.define(:name, :params, :source_location, :definition, :authorization_skip, :transaction) do
+        def initialize(name:, params:, source_location:, definition:, authorization_skip:, transaction: true) = super
+
         # Was any authorization method (or mark_authorized!) called directly in
         # the method body? Heuristic — a Prism scan of `definition`. False when
         # the definition is unavailable.
@@ -176,7 +181,8 @@ module Phlex
             params: action.params,
             source_location: location,
             definition: (extract_definition(location) if location),
-            authorization_skip: authorization_skip(klass, action.name)
+            authorization_skip: authorization_skip(klass, action.name),
+            transaction: action.transaction
           )
         end
 

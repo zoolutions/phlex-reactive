@@ -113,6 +113,33 @@ RSpec.describe Phlex::Reactive::TestHelpers do
 
         run_reactive(component, :toggle)
       end
+
+      # Issue #481: the driver decides as the endpoint does. Depths are read
+      # against the example's own (transactional fixture) baseline.
+      it "opens one transaction for a default action" do
+        baseline = ActiveRecord::Base.connection.open_transactions
+
+        result = run_reactive(TransactionProbeComponent.new(todo:), :probe)
+
+        expect(result.component.instance_variable_get(:@open_transactions)).to eq(baseline + 1)
+      end
+
+      # The endpoint scopes an authorization mark to the action's tracking
+      # window; the driver must too, or a mark_authorized! in one unit test
+      # stays set on the thread for the next.
+      it "leaves no authorization mark on the thread after the action" do
+        run_reactive(AuthorizedTodoComponent.new(todo:), :rename_marked, title: "marked")
+
+        expect(Phlex::Reactive::Authorization.marked?).to be(false)
+      end
+
+      it "opens no transaction for an action declared transaction: false" do
+        baseline = ActiveRecord::Base.connection.open_transactions
+
+        result = run_reactive(TransactionProbeComponent.new(todo:), :probe_untransacted)
+
+        expect(result.component.instance_variable_get(:@open_transactions)).to eq(baseline)
+      end
     end
 
     # Issue #370: held: stands in for the X-Reactive-Held header, filtered the

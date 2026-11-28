@@ -20,7 +20,8 @@ module Phlex
     #
     # The driver goes THROUGH the endpoint's security contract on purpose —
     # default-deny, signed identity round-trip (record re-find), schema coercion,
-    # the same transaction wrapper. A helper that skipped it would teach users to
+    # the same transaction wrapper (skipped for a `transaction: false` action,
+    # as the endpoint skips it). A helper that skipped it would teach users to
     # test a component that would fail at the real endpoint.
     #
     # NB: `verbose_errors` defaults ON in the test env (Rails.env.local? — issue
@@ -90,7 +91,8 @@ module Phlex
       #   3. coercion — params pass through the action's compiled ParamSchema
       #      (issue #109); undeclared keys are dropped, declared ones cast.
       #   4. transaction — run inside the endpoint's transaction wrapper so
-      #      after_commit broadcasts behave.
+      #      after_commit broadcasts behave, unless the action is declared
+      #      `transaction: false` (issue #481), as at the endpoint.
       #   5. authorization — a registered authorization error RAISES (the endpoint
       #      maps it to 403; a unit test asserts the real exception).
       #
@@ -185,12 +187,24 @@ module Phlex
         end
       end
 
-      # Run inside the endpoint's transaction wrapper. `coerced` already has
-      # symbol keys (ParamSchema#coerce symbolizes to splat as kwargs), so we
-      # splat it exactly as the endpoint does. Kept tiny and dependency tolerant:
-      # no ActiveRecord (a state-only component in a bare app) just yields.
+      # Run inside the endpoint's transaction wrapper, unless the action is
+      # declared `transaction: false` (issue #481), exactly as the endpoint
+      # decides. `coerced` already has symbol keys (ParamSchema#coerce
+      # symbolizes to splat as kwargs), so we splat it exactly as the endpoint
+      # does. Kept tiny and dependency tolerant: no ActiveRecord (a state-only
+      # component in a bare app) just yields.
       def run_reactive_action(component, action_def, coerced)
-        transaction_wrapper do
+        return invoke_reactive_action(component, action_def, coerced) unless action_def.transaction
+
+        transaction_wrapper { invoke_reactive_action(component, action_def, coerced) }
+      end
+
+      # Inside a verify_authorized tracking window, as at the endpoint, so a mark
+      # (mark_authorized!, an intercepted authorization call) is scoped to this
+      # action and never left set on the thread for the next test. The driver
+      # does not run verify! itself: an unauthorized action still returns.
+      def invoke_reactive_action(component, action_def, coerced)
+        Phlex::Reactive::Authorization.with_tracking do
           if coerced.any?
             component.public_send(action_def.name, **coerced)
           else

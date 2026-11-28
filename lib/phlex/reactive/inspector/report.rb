@@ -60,9 +60,15 @@ module Phlex
           return [[info.name, "(no actions)", "", location_str(info.path), ""]] if info.actions.empty?
 
           info.actions.map do
-            [info.name, it.name.to_s, params_str(it.params),
+            [info.name, action_str(it), params_str(it.params),
              location_str(it.source_location), auth_str(it)]
           end
+        end
+
+        # The action's name, marked when it runs without the endpoint's
+        # transaction (issue #481). Every other row prints the bare name.
+        def action_str(action)
+          action.transaction ? action.name.to_s : "#{action.name} (no endpoint transaction)"
         end
 
         # A minimal fixed-column table: each column padded to its widest cell.
@@ -94,6 +100,7 @@ module Phlex
           header = "  action :#{action.name}"
           header += "  params: #{params_str(action.params)}" unless action.params.empty?
           header += "  (#{location_str(action.source_location)})  auth: #{auth_str(action)}"
+          header += "  transaction: false" unless action.transaction
           body = action.definition ? indent(action.definition) : "    (method not defined)"
           [header, body, ""]
         end
@@ -125,7 +132,8 @@ module Phlex
             source_location: location_str(action.source_location),
             authorization_call_detected: action.authorization_call_detected?,
             authorization: action.authorization_state.to_s,
-            authorization_skip: action.authorization_skip&.to_s
+            authorization_skip: action.authorization_skip&.to_s,
+            transaction: action.transaction
           }
         end
 

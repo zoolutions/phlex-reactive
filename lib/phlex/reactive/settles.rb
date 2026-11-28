@@ -67,11 +67,14 @@ module Phlex
       # integration uses, and it looked like the enqueue-time hook — but under
       # Rails' `enqueue_after_transaction_commit = true` (the 7.2+ recommended
       # setting) `job.enqueue` is deferred to
-      # ActiveRecord.after_all_transactions_commit, and the endpoint runs every
-      # action inside a transaction. So the deferral — and with it `serialize` —
-      # always fires AFTER reply.pending's `with_handle` block has exited, with
+      # ActiveRecord.after_all_transactions_commit, and the endpoint runs a
+      # default action inside a transaction. So for such an action the deferral
+      # — and with it `serialize` — fires AFTER reply.pending's `with_handle`
+      # block has exited, with
       # an empty thread-local: no metadata key, a no-op `reactive_settle`, and a
-      # row left shimmering until someone reloads.
+      # row left shimmering until someone reloads. (A `transaction: false`
+      # action with no enclosing transaction enqueues at once, inside the block;
+      # capturing at instantiation covers both.)
       #
       # `new` is the one moment guaranteed to be inside the block:
       # `perform_later` → `job_or_instantiate` → `new` is synchronous, deferral

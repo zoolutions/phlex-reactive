@@ -17,7 +17,9 @@ module Phlex
             mark_authorized! call was detected in the body — advisory only, since a
             helper may authorize indirectly), plus `authorization` — detected,
             skipped (declared skip_verify_authorized; `authorization_skip` says
-            class or action) or none. Pass `component:` to scope to one
+            class or action) or none, and `transaction` — false when the action
+            is declared `transaction: false` and runs without the endpoint's
+            transaction. Pass `component:` to scope to one
             component (exact name). Read-only — schemas and paths, never runtime
             values.
           DESC

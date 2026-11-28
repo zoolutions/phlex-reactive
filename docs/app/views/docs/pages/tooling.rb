@@ -119,6 +119,10 @@ module Views
               `UNVERIFIED=1` isolates. JSON adds `authorization`
               (`detected` / `skipped` / `none`) and `authorization_skip`
               (`class` / `action` / `null`) next to `authorization_call_detected`.
+              An action declared `transaction: false` prints as
+              `name (no endpoint transaction)` in the `action` column and
+              `transaction: false` in `find`; JSON and the MCP tools carry
+              `transaction` (`true` / `false`) for every action.
             MD
           end
         end
@@ -174,7 +178,10 @@ module Views
               that completes **without any authorization call** raises
               `Phlex::Reactive::AuthorizationNotVerified` **inside the transaction**,
               so the mutation **rolls back** — fail-closed, stronger than Pundit's
-              after-the-fact `verify_authorized` (which runs post-commit).
+              after-the-fact `verify_authorized` (which runs post-commit). An action
+              declared `transaction: false` has no endpoint transaction: the guard
+              still raises, but its writes stay (unless a transaction opened outside the endpoint rolls them back),
+              so authorize it before any side effect.
 
               The guard detects a call to any configured authorization method **or**
               `mark_authorized!`, made anywhere during the action (a helper the

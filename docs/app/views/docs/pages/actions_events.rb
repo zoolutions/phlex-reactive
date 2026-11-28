@@ -23,6 +23,7 @@ module Views
           declaring
           param_schema
           custom_types
+          transaction_opt_out
           keyboard
           timing
           modifiers
@@ -228,6 +229,60 @@ module Views
                 initializer, never lazily from a component.
               MD
             end
+          end
+        end
+
+        def transaction_opt_out
+          DocsUI::Section('Running without the endpoint transaction — transaction: false') do
+            md <<~MD
+              The endpoint runs every action inside a database transaction, so a
+              broadcast or enqueue deferred to commit never fires for a rolled-back
+              change. An action that waits on something slow that is not the
+              database, such as a call to a remote HTTP API, would hold that
+              transaction (and its connection) open for the whole wait. Declare
+              that one action `transaction: false`:
+
+              ```ruby
+              action :refresh, transaction: false
+              action :rename, params: { title: :string }               # unchanged: in a transaction
+              action :sync, params: { force: :boolean }, transaction: false
+
+              def refresh
+                authorize! @widget, :update?        # before any side effect
+                data = RemoteService.fetch(@widget) # no transaction open while it waits
+                @widget.update!(synced_at: Time.current, data:)
+              end
+              ```
+
+              `transaction:` defaults to `true`, takes only `true` or `false`
+              (anything else raises `ArgumentError` at class load), and a subclass
+              inherits it with the action. Every other action, on the same component
+              and on the same page, keeps the transaction.
+
+              What changes for that action:
+
+              - **No endpoint transaction.** Only the endpoint's own wrapper is
+                skipped (and an overridden `transaction_wrapper` is not called for
+                it). A transaction opened further out, by a transactional test or an
+                `around_action` wrapper, is not affected. The action may open its own,
+                shorter transactions around its writes.
+              - **The endpoint rolls nothing back.** `verify_authorized` still raises
+                `AuthorizationNotVerified` after an action that never authorized, and
+                the request still fails with no reply, but the writes it already made
+                stay (unless a transaction opened outside the endpoint rolls them back). An error the action raises likewise rolls back only what its own
+                transactions cover. **Authorize before any side effect.**
+              - **Commit-deferred work fires at the action's own commit**, or at once
+                when it has none open. "Never fires for a rolled-back change" is then
+                the action's job: wrap the write and its broadcast or enqueue in one
+                `ActiveRecord::Base.transaction`.
+
+              `Phlex::Reactive.around_action` wrappers, `reply.defer` and
+              `reply.pending` behave as for any action, and `run_reactive` in the test
+              helpers skips the transaction for the same actions the endpoint does.
+              The text inventory (`phlex_reactive:actions`) marks them
+              `(no endpoint transaction)`, and `FORMAT=json` and the MCP tools report
+              `transaction: false` for them.
+            MD
           end
         end
 

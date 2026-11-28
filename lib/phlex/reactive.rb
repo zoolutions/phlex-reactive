@@ -59,7 +59,8 @@ module Phlex
     # Raised when the default-ON verify_authorized guard (issue #168) finds an
     # action completed WITHOUT any authorization call — the fail-closed
     # presence-side complement to authorization_errors. It fires INSIDE the
-    # action's transaction, so the mutation rolls back, and it is NOT rescued
+    # action's transaction, so the mutation rolls back (an action declared
+    # `transaction: false`, issue #481, has none to roll back), and it is NOT rescued
     # into a 4xx: it bubbles as a developer error (a 500 your error tracker
     # must see) because a missing authorize! is a bug, not a client fault. The
     # message names the component#action and all three remedies (call an
@@ -293,7 +294,8 @@ module Phlex
       # verify_authorized (issue #168): the default-ON runtime guard. When true,
       # an action that completes without any authorization call raises
       # AuthorizationNotVerified inside its transaction (fail-closed — the
-      # mutation rolls back). Default ON is a deliberate, pre-1.0 breaking change:
+      # mutation rolls back; a `transaction: false` action has no endpoint
+      # transaction to roll back). Default ON is a deliberate, pre-1.0 breaking change:
       # a forgotten authorize! becomes a loud 500, not a silent hole. Opt out per
       # component with `skip_verify_authorized`, mark a bespoke check with
       # `mark_authorized!`, or turn it off globally here. The `defined?` guard
