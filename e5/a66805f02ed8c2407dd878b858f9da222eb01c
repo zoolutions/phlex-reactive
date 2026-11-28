@@ -1,0 +1,26 @@
+spec/phlex/reactive/test_helpers_spec.rb
+  s_67aa82a0380738::t_951c853d5ede89 116-123,125-131,133
+spec/requests/action_transaction_spec.rb
+  s_67aa82a0380738::t_975c19374c0193 87-89
+  s_67aa82a0380738::t_a87164d8473d91 1-86,90-191
+spec/dummy/app/components/transaction_probe_component.rb
+  s_67aa82a0380738::t_eb2511c33c331a 1-71
+spec/phlex/reactive/action_transaction_option_spec.rb
+  s_67aa82a0380738::t_a99135d6724561 1-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e5a66805f02ed8c2407dd878b858f9da222eb01c",
+  "prompts": {},
+  "sessions": {
+    "s_67aa82a0380738": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "54fd0335-7e74-45e1-9d84-c9224f31e282",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
