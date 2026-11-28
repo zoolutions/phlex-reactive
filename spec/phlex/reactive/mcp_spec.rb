@@ -128,6 +128,14 @@ RSpec.describe Phlex::Reactive::MCP do
         expect(sub["actions"]).to all(include("authorization" => "skipped", "authorization_skip" => "class"))
       end
 
+      it "reports each action's transaction flag (issue #481)" do
+        result = tool_json(described_class::Tools::ActionsTool, component: "TransactionProbeComponent")
+        actions = result["components"].first["actions"].index_by { it["name"] }
+
+        expect(actions["probe_untransacted"]).to include("transaction" => false)
+        expect(actions["probe"]).to include("transaction" => true)
+      end
+
       it "filters to one component when given component:" do
         result = tool_json(described_class::Tools::ActionsTool, component: "CounterComponent")
         names = result["components"].map { it["component"] }
@@ -148,6 +156,14 @@ RSpec.describe Phlex::Reactive::MCP do
         result = tool_json(described_class::Tools::FindTool, query: "PublicCounterComponent")
         increment = result["matches"].first["actions"].find { it["name"] == "increment" }
         expect(increment).to include("authorization" => "skipped", "authorization_skip" => "class")
+      end
+
+      it "reports each action's transaction flag (issue #481)" do
+        result = tool_json(described_class::Tools::FindTool, query: "TransactionProbeComponent")
+        actions = result["matches"].first["actions"].index_by { it["name"] }
+
+        expect(actions["probe_untransacted"]).to include("transaction" => false)
+        expect(actions["probe"]).to include("transaction" => true)
       end
 
       it "reports no matches for an unknown query" do

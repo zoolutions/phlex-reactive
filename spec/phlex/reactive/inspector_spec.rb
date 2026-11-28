@@ -306,6 +306,22 @@ RSpec.describe Phlex::Reactive::Inspector do
     end
   end
 
+  # Issue #481: the inventory shows which actions opted out of the endpoint's
+  # transaction.
+  describe "the transaction flag" do
+    def action_for(klass, name)
+      described_class.send(:component_info, klass).actions.find { it.name == name }
+    end
+
+    it "is false for an action declared transaction: false" do
+      expect(action_for(TransactionProbeComponent, :probe_untransacted).transaction).to be(false)
+    end
+
+    it "is true for an action declared without the option" do
+      expect(action_for(TransactionProbeComponent, :probe).transaction).to be(true)
+    end
+  end
+
   describe ".find (fuzzy match)" do
     it "returns an empty array when nothing matches" do
       expect(described_class.find("zzz_no_such_component_zzz")).to eq([])

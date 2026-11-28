@@ -302,8 +302,19 @@ module Phlex
           #       }
           # Array params accept BOTH a JSON array and a Rails-style index hash
           # ({ "0" => ..., "1" => ... }), so a fields_for collection works either way.
-          def action(name, params: {})
+          #
+          # `transaction: false` (issue #481) runs this one action without the
+          # endpoint's transaction, for an action that waits on something slow
+          # that is not the database (a remote API). verify_authorized still
+          # raises after it, but there is nothing to roll back: authorize before
+          # any side effect, and wrap the writes in your own transaction.
+          #   action :refresh, transaction: false
+          def action(name, params: {}, transaction: true)
             require_server_actions!(:action)
+            unless [true, false].include?(transaction)
+              raise ArgumentError,
+                "action #{name.inspect} transaction: must be true or false, got #{transaction.inspect}"
+            end
             # Issue #276: the endpoint routes `__materialize` to the lazy render
             # before the action registry is consulted — a declared one would be
             # dead code that looks invokable.
@@ -323,7 +334,9 @@ module Phlex
             assert_no_scope_double_nesting!(scope, params, name.to_sym) if scope
             Registry.write_entry(
               self, :actions, name.to_sym,
-              ActionDefinition.new(name: name.to_sym, params: params, schema: Phlex::Reactive::ParamSchema.compile(params))
+              ActionDefinition.new(
+                name: name.to_sym, params: params, schema: Phlex::Reactive::ParamSchema.compile(params), transaction:
+              )
             )
           end
 

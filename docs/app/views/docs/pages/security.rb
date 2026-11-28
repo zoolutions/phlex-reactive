@@ -98,6 +98,11 @@ module Views
               forgotten `authorize!` becomes a loud 500 your error tracker sees, not
               a silent hole.
 
+              The one exception is an action declared `transaction: false`: it
+              runs without the endpoint's transaction, so the guard still raises
+              and the request still fails, but there is nothing to roll back and
+              its writes stay. Authorize such an action before any side effect.
+
               It detects a call to any configured authorization method **or**
               `mark_authorized!`, made anywhere during the action (a helper the
               action calls counts). Three ways to satisfy it:

@@ -15,8 +15,9 @@ module Phlex
             Fuzzy-find reactive components by name (exact > prefix > substring >
             subsequence, on both the demodulized and full name). Returns the ranked
             matches, each with its actions' param schema, source location,
-            authorization (detected / skipped / none, plus the skip form), and the
-            full method-definition SOURCE
+            authorization (detected / skipped / none, plus the skip form), its
+            transaction flag (false for `transaction: false`), and the full
+            method-definition SOURCE
             (extracted with Prism). Read-only.
 
             NOTE: unlike the other tools (which report names/paths/schemas only),
@@ -56,6 +57,7 @@ module Phlex
               authorization_call_detected: action.authorization_call_detected?,
               authorization: action.authorization_state.to_s,
               authorization_skip: action.authorization_skip&.to_s,
+              transaction: action.transaction,
               # The full method SOURCE — this is the one field that exposes an
               # action body verbatim (see the tool description). A secret hardcoded
               # in an action would surface here; keep secrets out of action bodies.

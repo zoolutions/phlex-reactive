@@ -142,6 +142,35 @@ RSpec.describe "phlex_reactive inventory rake tasks" do
       expect(public_inc).to include("authorization" => "skipped", "authorization_skip" => "class")
     end
 
+    # Issue #481: an action that opted out of the endpoint's transaction says so;
+    # every other row is unchanged.
+    describe "the transaction flag" do
+      it "marks a transaction: false action in the ACTION column" do
+        output = capture_stdout { rake["phlex_reactive:actions"].invoke }
+        row = output.lines.find { it.start_with?("TransactionProbeComponent ") && it.split[1] == "probe_untransacted" }
+        default_row = output.lines.find { it.start_with?("TransactionProbeComponent ") && it.split[1] == "probe" }
+
+        expect(row).to include("probe_untransacted (no transaction)")
+        expect(default_row).not_to include("no transaction")
+      end
+
+      it "adds transaction to the JSON" do
+        ENV["FORMAT"] = "json"
+        parsed = JSON.parse(capture_stdout { rake["phlex_reactive:actions"].invoke })
+        actions = parsed.find { it["component"] == "TransactionProbeComponent" }["actions"].index_by { it["name"] }
+
+        expect(actions["probe_untransacted"]).to include("transaction" => false)
+        expect(actions["probe"]).to include("transaction" => true)
+      end
+
+      it "names it in the find detail" do
+        output = capture_stdout { rake["phlex_reactive:find"].invoke("TransactionProbeComponent") }
+
+        expect(output).to match(/action :probe_untransacted.*transaction: false/)
+        expect(output).not_to match(/action :probe  .*transaction: false/)
+      end
+    end
+
     it "never leaks a token, secret, or runtime state into the output" do
       ENV["FORMAT"] = "json"
       output = capture_stdout { rake["phlex_reactive:actions"].invoke }

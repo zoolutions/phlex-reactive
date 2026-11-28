@@ -91,7 +91,14 @@ module Phlex
       # autoloading (Kit's LazyLoader resolves through the calling class's
       # const_get). Keep every constant here suffixed / implausible as a kit
       # component name — and never alias the old name back.
-      ActionDefinition = Data.define(:name, :params, :schema)
+      #
+      # `transaction` (issue #481) is whether the endpoint runs the action inside
+      # its transaction wrapper: true unless declared `transaction: false`. It
+      # defaults here too, so a caller that builds a definition with only
+      # name/params/schema keeps working.
+      ActionDefinition = Data.define(:name, :params, :schema, :transaction) do
+        def initialize(name:, params:, schema:, transaction: true) = super
+      end
 
       # A declared client-side computation (data binding). `inputs`/`outputs` are
       # the action-param names of the fields the reducer reads/writes; `reducer`

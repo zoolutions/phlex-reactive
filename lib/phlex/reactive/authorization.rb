@@ -56,7 +56,10 @@ module Phlex
         end
 
         # The enforcement decision, called by the endpoint AFTER the action runs,
-        # INSIDE the transaction (so a raise rolls the mutation back). A no-op
+        # INSIDE the transaction (so a raise rolls the mutation back) — except for
+        # an action declared `transaction: false` (issue #481), which has no
+        # endpoint transaction: the raise still fails the request, but writes the
+        # action already made stay. A no-op
         # unless verify_authorized is on, the action isn't skipped, and nothing
         # marked the window. Otherwise raises AuthorizationNotVerified naming the
         # component#action and the three remedies.
