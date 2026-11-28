@@ -242,8 +242,8 @@ module Views
                   plain ' ≥ 7.1'
                 end
                 li do
-                  strong { 'Phlex 2' }
-                  plain ' via '
+                  strong { 'Phlex 2 or 3' }
+                  plain ' (Phlex 3 needs Rails ≥ 8.0) via '
                   code { 'phlex-rails' }
                   plain ', with an '
                   code { 'ApplicationComponent < Phlex::HTML' }

@@ -6,6 +6,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Phlex 3 (phlex-rails 3).** The gemspec takes `phlex-rails >= 2.0, < 4`,
+  and the gem's own bundle tracks Phlex 3.0.0.beta1. Bundler picks a
+  prerelease only when asked, so an app opts in with
+  `gem "phlex-rails", "3.0.0.beta1"`; Phlex 3 needs Rails 8.0 or later and
+  Ruby 3.3 or later. Apps on Phlex 2 keep working, and CI runs both (the new
+  `Ruby 4.0 / Phlex 2` job, `gemfiles/phlex2.gemfile`). On Phlex 3 a component
+  that is not reactive renders inside a non-main Ractor (yippee-fun/phlex#1067),
+  and the Ractor canary's render example passes. A reactive root still renders
+  on the main Ractor only: it signs its token through
+  `ActiveSupport::MessageVerifier`.
+
+### Changed
+
+- **The lockfiles move to Phlex 2.4.3 where they stay on Phlex 2** (`docs/`),
+  which fixes four security advisories (Phlex 2.4.2). Phlex 2.4.2 and 3 escape
+  `>` in attribute values as `&gt;` (`click-&gt;reactive#dispatch`). Browsers
+  decode it, so Stimulus reads the same action.
+
 ## [0.19.0] - 2026-11-28
 
 ### Added

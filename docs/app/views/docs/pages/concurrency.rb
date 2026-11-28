@@ -122,18 +122,20 @@ module Views
 
               What runs inside a non-main Ractor today, on Ruby 4.0 (the gem's Ractor
               canary): param coercion through a compiled schema, `Phlex::Reactive::Stream`
-              wrapping, `Streamable#dom_id`, reading the finalized configuration, and
-              upgrading a verified token payload.
+              wrapping, `Streamable#dom_id`, reading the finalized configuration,
+              upgrading a verified token payload, and, on Phlex 3, rendering a
+              component that is not reactive (Phlex 3 renders on any Ractor,
+              [yippee-fun/phlex#1067](https://github.com/yippee-fun/phlex/pull/1067);
+              Phlex 2 reads its unshareable `ATTRIBUTE_CACHE` on every element with
+              attributes).
 
               What waits upstream:
 
-              - **Rendering.** Phlex 2.4.1 reads its unshareable `ATTRIBUTE_CACHE` on
-                every element with attributes; a per-Ractor cache is
-                [yippee-fun/phlex#1055](https://github.com/yippee-fun/phlex/pull/1055).
               - **Signing and verifying tokens.** `ActiveSupport::MessageVerifier`
                 cannot be built or used outside the main Ractor (its codec's class
                 attributes and `Messages::Metadata::ENVELOPE_SERIALIZERS` are not
-                shareable).
+                shareable). A reactive root signs its token as it renders, so it
+                renders on the main Ractor only.
               - **The endpoint.** Rails controllers keep class state of their own,
                 and Rails' Ractor support is still landing
                 ([rails/rails#58306](https://github.com/rails/rails/pull/58306) and its follow-ups).

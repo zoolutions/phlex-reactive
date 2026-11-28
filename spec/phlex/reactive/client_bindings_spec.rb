@@ -271,7 +271,9 @@ RSpec.describe Phlex::Reactive::ClientBindings do
     it "renders exactly one data-reactive-ops-param, on the list, and none on a row" do
       html = picker_klass.new.call
       expect(html.scan("data-reactive-ops-param").size).to eq(1)
-      expect(html).to include('<ul id="menu" role="listbox" data-action="click->reactive#runOps" data-reactive-ops-param=')
+      menu = Nokogiri::HTML5.fragment(html).at_css("ul#menu")
+      expect(menu["data-action"]).to eq("click->reactive#runOps")
+      expect(menu["data-reactive-ops-param"]).to be_present
       expect(html.scan(/<button role="option"[^>]*>/)).to all(satisfy { !it.include?("reactive") })
       expect(html.scan('<button role="option"').size).to eq(248)
     end

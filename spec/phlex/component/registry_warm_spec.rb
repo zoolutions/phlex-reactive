@@ -131,9 +131,12 @@ RSpec.describe Phlex::Reactive::Component::Registry, ".warm!" do
       end
     end
 
-    # Each unshareable class ivar, with the path to what makes it so.
+    # Each unshareable class ivar the gem keeps, with the path to what makes
+    # it so. Phlex's own (@__phlex_*) are Phlex's to keep Ractor-safe: Phlex
+    # 3's @__phlex_source_stamps__ Hash is read and written by its compiler,
+    # on the main Ractor only.
     def unshareable_ivars(klass)
-      klass.instance_variables.filter_map do
+      klass.instance_variables.reject { it.start_with?("@__phlex_") }.filter_map do
         culprit = ConformanceKit::Shareability.culprit(klass.instance_variable_get(it))
         "#{it}#{culprit.path} is #{culprit.reason}" if culprit
       end
