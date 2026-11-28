@@ -4105,7 +4105,8 @@ An action that **does** the work can reply honestly. An action that
 **enqueues** the work cannot — and until issue #248 every app worked around it
 the same way.
 
-The endpoint runs your action inside a transaction and renders the reply
+The endpoint runs your action inside a transaction (unless it is declared
+`transaction: false`) and renders the reply
 *there*, while the queue adapter publishes on **commit**. So any `reply.morph`
 after an enqueue renders from a database the job has not touched yet, and is
 *guaranteed* to draw the pre-job world — rows still present, buttons still live,

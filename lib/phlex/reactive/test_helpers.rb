@@ -199,11 +199,17 @@ module Phlex
         transaction_wrapper { invoke_reactive_action(component, action_def, coerced) }
       end
 
+      # Inside a verify_authorized tracking window, as at the endpoint, so a mark
+      # (mark_authorized!, an intercepted authorization call) is scoped to this
+      # action and never left set on the thread for the next test. The driver
+      # does not run verify! itself: an unauthorized action still returns.
       def invoke_reactive_action(component, action_def, coerced)
-        if coerced.any?
-          component.public_send(action_def.name, **coerced)
-        else
-          component.public_send(action_def.name)
+        Phlex::Reactive::Authorization.with_tracking do
+          if coerced.any?
+            component.public_send(action_def.name, **coerced)
+          else
+            component.public_send(action_def.name)
+          end
         end
       end
 

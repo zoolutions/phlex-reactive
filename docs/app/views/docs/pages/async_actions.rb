@@ -32,7 +32,8 @@ module Views
         def the_lie
           DocsUI::Section('The reply that is guaranteed to be wrong') do
             md <<~'MD'
-              The endpoint runs your action inside a transaction and renders the
+              The endpoint runs your action inside a transaction (unless it is
+              declared `transaction: false`) and renders the
               reply **there**, while the queue adapter publishes on **commit**. So
               any `reply.morph` after an enqueue renders from a database the job has
               not touched yet:

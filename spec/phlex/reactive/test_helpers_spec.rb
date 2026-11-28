@@ -124,6 +124,15 @@ RSpec.describe Phlex::Reactive::TestHelpers do
         expect(result.component.instance_variable_get(:@open_transactions)).to eq(baseline + 1)
       end
 
+      # The endpoint scopes an authorization mark to the action's tracking
+      # window; the driver must too, or a mark_authorized! in one unit test
+      # stays set on the thread for the next.
+      it "leaves no authorization mark on the thread after the action" do
+        run_reactive(AuthorizedTodoComponent.new(todo:), :rename_marked, title: "marked")
+
+        expect(Phlex::Reactive::Authorization.marked?).to be(false)
+      end
+
       it "opens no transaction for an action declared transaction: false" do
         baseline = ActiveRecord::Base.connection.open_transactions
 

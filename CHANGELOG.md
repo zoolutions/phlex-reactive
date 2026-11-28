@@ -25,6 +25,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `true`, so existing `ActionDefinition.new(name:, params:, schema:)` callers
   keep working.
 
+### Fixed
+
+- **`run_reactive` scopes an authorization mark to the action (#481).** A
+  `mark_authorized!` (or an intercepted authorization call) inside an action
+  driven by the test helper stayed set on the thread, so a later example could
+  see a stale mark. The driver now opens the same tracking window the endpoint
+  does; it still does not run `verify_authorized` itself.
+
 ## [0.18.0] - 2026-11-16
 
 ### Added
