@@ -153,7 +153,7 @@ module Views
                 denied action) takes the error path and emits **no** directive — a
                 deferred render can never leak a change that didn't happen. (An
                 action declared `transaction: false` has no endpoint transaction:
-                an error still emits no directive, but writes it already made stay.)
+                an error still emits no directive, but the endpoint rolls back nothing it wrote.)
               - **Actor-scoped.** The deferred render reaches only the acting user;
                 it is never echoed to peers. Cross-tab updates keep going through
                 `broadcast_to`, exactly as before.

@@ -32,8 +32,7 @@ module Views
         def the_lie
           DocsUI::Section('The reply that is guaranteed to be wrong') do
             md <<~'MD'
-              The endpoint runs your action inside a transaction (unless it is
-              declared `transaction: false`) and renders the
+              The endpoint runs your action inside a transaction and renders the
               reply **there**, while the queue adapter publishes on **commit**. So
               any `reply.morph` after an enqueue renders from a database the job has
               not touched yet:
@@ -47,7 +46,9 @@ module Views
 
               The morph re-renders every row with a live "Put back" button for work
               already requested, sitting directly beside the "Queued 177" flash the
-              same reply emitted.
+              same reply emitted. An action declared `transaction: false` is no way
+              out: its enqueue can publish at once, so the morph races the job and
+              may still draw the pre-job world.
             MD
 
             DocsUI::Callout(:warning) do
@@ -234,7 +235,7 @@ module Views
               synchronous inside the block either way. Nothing to configure. An
               action declared `transaction: false` (see
               [Actions & events](/docs/actions-events)) has no endpoint
-              transaction, so its enqueue happens at once, still inside the block.
+              transaction, so its enqueue runs immediately only when no enclosing transaction is open.
 
               **A job that raises still clears the pending state — when it can
               attribute it.** The `job:`/`args:` form enqueues one job per record

@@ -100,8 +100,9 @@ module Views
 
               The one exception is an action declared `transaction: false`: it
               runs without the endpoint's transaction, so the guard still raises
-              and the request still fails, but there is nothing to roll back and
-              its writes stay. Authorize such an action before any side effect.
+              and the request still fails, but the endpoint has nothing to roll back:
+              its writes stay, unless a transaction opened outside the endpoint rolls them back. Authorize
+              such an action before any side effect.
 
               It detects a call to any configured authorization method **or**
               `mark_authorized!`, made anywhere during the action (a helper the

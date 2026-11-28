@@ -266,10 +266,10 @@ module Views
                 it). A transaction opened further out, by a transactional test or an
                 `around_action` wrapper, is not affected. The action may open its own,
                 shorter transactions around its writes.
-              - **Nothing rolls back.** `verify_authorized` still raises
+              - **The endpoint rolls nothing back.** `verify_authorized` still raises
                 `AuthorizationNotVerified` after an action that never authorized, and
                 the request still fails with no reply, but the writes it already made
-                stay. An error the action raises likewise rolls back only what its own
+                stay (unless a transaction opened outside the endpoint rolls them back). An error the action raises likewise rolls back only what its own
                 transactions cover. **Authorize before any side effect.**
               - **Commit-deferred work fires at the action's own commit**, or at once
                 when it has none open. "Never fires for a rolled-back change" is then
@@ -279,8 +279,9 @@ module Views
               `Phlex::Reactive.around_action` wrappers, `reply.defer` and
               `reply.pending` behave as for any action, and `run_reactive` in the test
               helpers skips the transaction for the same actions the endpoint does.
-              The action inventory (`phlex_reactive:actions`, the MCP tools) marks
-              them `(no transaction)`.
+              The text inventory (`phlex_reactive:actions`) marks them
+              `(no endpoint transaction)`, and `FORMAT=json` and the MCP tools report
+              `transaction: false` for them.
             MD
           end
         end

@@ -68,7 +68,7 @@ module Phlex
         # The action's name, marked when it runs without the endpoint's
         # transaction (issue #481). Every other row prints the bare name.
         def action_str(action)
-          action.transaction ? action.name.to_s : "#{action.name} (no transaction)"
+          action.transaction ? action.name.to_s : "#{action.name} (no endpoint transaction)"
         end
 
         # A minimal fixed-column table: each column padded to its widest cell.

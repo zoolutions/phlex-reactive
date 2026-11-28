@@ -79,6 +79,11 @@ RSpec.describe "action transaction: option (issue #481)" do # rubocop:disable RS
       expect(definition.transaction).to be(true)
     end
 
+    it "rejects anything but true or false, so a direct caller cannot skip the transaction by accident" do
+      expect { described_class.new(name: :save, params: {}, schema: nil, transaction: nil) }
+        .to raise_error(ArgumentError, /transaction: must be true or false/)
+    end
+
     it "keeps the value through #with" do
       definition = described_class.new(name: :save, params: {}, schema: nil, transaction: false)
 

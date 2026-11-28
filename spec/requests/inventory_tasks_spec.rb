@@ -150,8 +150,8 @@ RSpec.describe "phlex_reactive inventory rake tasks" do
         row = output.lines.find { it.start_with?("TransactionProbeComponent ") && it.split[1] == "probe_untransacted" }
         default_row = output.lines.find { it.start_with?("TransactionProbeComponent ") && it.split[1] == "probe" }
 
-        expect(row).to include("probe_untransacted (no transaction)")
-        expect(default_row).not_to include("no transaction")
+        expect(row).to include("probe_untransacted (no endpoint transaction)")
+        expect(default_row).not_to include("no endpoint transaction")
       end
 
       it "adds transaction to the JSON" do

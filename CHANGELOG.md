@@ -17,10 +17,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the endpoint's own wrapper is skipped: an overridden `transaction_wrapper` is
   not called for the action, and a transaction opened further out is untouched.
   `verify_authorized` still raises after an action that never authorized, but
-  there is nothing to roll back, so its writes stay: authorize before any side
-  effect. `around_action`, `reply.defer` and `reply.pending` behave as before;
+  the endpoint has nothing to roll back, so its writes stay (unless a
+  transaction opened outside the endpoint rolls them back): authorize before any
+  side effect. `around_action`, `reply.defer` and `reply.pending` behave as before;
   `run_reactive` honours the flag; the action inventory (`phlex_reactive:actions`,
-  `find`, the MCP tools) shows it as `(no transaction)` / `transaction: false`.
+  `find`, the MCP tools) shows it as `(no endpoint transaction)` /
+  `transaction: false`.
   `Component::ActionDefinition` gains a `transaction` member that defaults to
   `true`, so existing `ActionDefinition.new(name:, params:, schema:)` callers
   keep working.

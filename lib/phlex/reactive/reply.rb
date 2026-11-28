@@ -131,10 +131,10 @@ module Phlex
 
       # Mark targets PENDING and let the app's own job settle them (issue #248).
       # For an action that ENQUEUES the work rather than doing it: the endpoint
-      # renders the reply inside the transaction (unless the action is declared
-      # `transaction: false`) while the queue publishes on
-      # commit, so a `reply.morph` after an enqueue is guaranteed to draw the
-      # pre-job world. This replies truthfully instead.
+      # renders the reply inside the transaction, so publish-on-commit keeps a
+      # `reply.morph` after an enqueue on the pre-job world. With
+      # `transaction: false` the enqueue can publish at once and the job races
+      # the render. This replies truthfully either way.
       #
       #   def re_execute(transfer_id:)
       #     transfer = @bulk_payment.transfers.re_executable.find(transfer_id)

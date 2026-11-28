@@ -69,8 +69,8 @@ class TransactionProbeComponent < ApplicationComponent
 
   # The value the template renders, and the action's return value (which the
   # endpoint ignores, but an around_action wrapper receives). No authorization
-  # call: the dummy runs with verify_authorized off, and run_reactive opens no
-  # tracking window a mark would be scoped to.
+  # call: the dummy runs with verify_authorized off, and the verify-on examples
+  # use the rename_* actions, so there is nothing for this one to mark.
   def record_depth
     @open_transactions = ::ActiveRecord::Base.connection.open_transactions
   end

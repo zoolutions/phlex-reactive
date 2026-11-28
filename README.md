@@ -670,7 +670,7 @@ Use in controllers: `render turbo_stream: Counter.replace(counter)`.
 | `reactive_record :name` | Record-backed identity (GlobalID). State = the DB. Also defaults `#id` to `dom_id(record)`. |
 | `reactive_state :a, :b` | Signed instance-var identity. Standalone, or combined with `reactive_record` to sign transient UI state alongside the row. |
 | `action :name, params: { x: :integer }` | Declare a client-invokable action + its param schema. **Default-deny.** |
-| `action :name, transaction: false` | Run this one action **without the endpoint's transaction** (default `true`), for an action that waits on something slow that is not the database (a remote API). Nothing rolls back: `verify_authorized` still raises after it, but writes it already made stay, so authorize before any side effect. See [Running without the endpoint transaction](#running-without-the-endpoint-transaction-transaction-false). |
+| `action :name, transaction: false` | Run this one action **without the endpoint's transaction** (default `true`), for an action that waits on something slow that is not the database (a remote API). The endpoint rolls nothing back: `verify_authorized` still raises after it, but writes it already made stay (unless a transaction opened outside the endpoint rolls them back), so authorize before any side effect. See [Running without the endpoint transaction](#running-without-the-endpoint-transaction-transaction-false). |
 | `mark_authorized!` | Inside an action: satisfy the `verify_authorized` guard after a bespoke check the interceptor can't see (a hand-rolled policy). Call it only after your check passes. |
 | `skip_verify_authorized [ :a, :b ]` | Opt a component (bare) or specific actions out of the default-ON `verify_authorized` guard — for a genuinely public component (a counter, a client-only filter). |
 | `reactive_root(**overrides)` | Spread onto the root element: emits the component `id` **and** `reactive_attrs` together, so the controller root always carries `#id`. Preferred over `id:` + `reactive_attrs`. `**overrides` (`class:`/`data:`) deep-merge. `compute: :name` binds a client-side compute **at the root** — descriptors plus the `input->reactive#recompute` delegation, so no field needs its own wiring; `nil` collapses to no binding. See [Client-side computes](#client-side-computes-reactive_compute--reactive_text). |
@@ -3290,9 +3290,10 @@ end
   is not called for the action). A transaction opened further out, by a
   transactional test or an `around_action` wrapper, is not affected, and the
   action may open its own, shorter transactions around its writes.
-- **Nothing rolls back.** `verify_authorized` still raises
+- **The endpoint rolls nothing back.** `verify_authorized` still raises
   `AuthorizationNotVerified` after an action that never authorized, and the
-  request still fails with no reply, but the writes it already made stay. An
+  request still fails with no reply, but the writes it already made stay
+  (unless a transaction opened outside the endpoint rolls them back). An
   error the action raises likewise rolls back only what its own transactions
   cover. **Authorize before any side effect.**
 - Commit-deferred work (a `durable:` broadcast, an enqueue under
@@ -3301,8 +3302,9 @@ end
   action's job: wrap the write and its broadcast or enqueue in one transaction.
 - `Phlex::Reactive.around_action` wrappers, `reply.defer` and `reply.pending`
   behave as for any action; `run_reactive` skips the transaction for the same
-  actions the endpoint does, and the action inventory marks them
-  `(no transaction)`.
+  actions the endpoint does. The text inventory (`phlex_reactive:actions`) marks
+  them `(no endpoint transaction)`, and `FORMAT=json` and the MCP tools report
+  `transaction: false` for them.
 
 ### `reply` — controlling the action's reply
 
@@ -4105,13 +4107,13 @@ An action that **does** the work can reply honestly. An action that
 **enqueues** the work cannot — and until issue #248 every app worked around it
 the same way.
 
-The endpoint runs your action inside a transaction (unless it is declared
-`transaction: false`) and renders the reply
+The endpoint runs your action inside a transaction and renders the reply
 *there*, while the queue adapter publishes on **commit**. So any `reply.morph`
 after an enqueue renders from a database the job has not touched yet, and is
 *guaranteed* to draw the pre-job world — rows still present, buttons still live,
 counts unchanged — sitting right beside the "Queued 177 transfers" flash the
-same reply emitted:
+same reply emitted. (An action declared `transaction: false` is no way out: its
+enqueue can publish at once, so the morph races the job instead.)
 
 ```ruby
 def restore_all
@@ -4443,7 +4445,7 @@ Phlex::Reactive.authorization_errors = [Pundit::NotAuthorizedError]
 # verify_authorized (ON by default): an action that authorizes NOTHING raises
 # AuthorizationNotVerified inside the transaction (the mutation rolls back —
 # fail-closed; an action declared transaction: false has no endpoint transaction,
-# so its writes stay). Satisfy it by calling one of authorization_methods, calling
+# so the endpoint rolls nothing back). Satisfy it by calling one of authorization_methods, calling
 # mark_authorized! after a bespoke check, or declaring skip_verify_authorized on
 # a genuinely public component/action. Set the method names to match your library:
 Phlex::Reactive.authorization_methods = %i[authorize! authorize allowed_to?]

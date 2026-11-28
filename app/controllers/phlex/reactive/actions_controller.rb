@@ -335,7 +335,9 @@ module Phlex
       # broadcasts_to ... durable:) defer to after_commit and never fire for a
       # rolled-back change. Override to add per-request instrumentation. An
       # action declared `transaction: false` (issue #481) skips the endpoint's
-      # transaction_wrapper only; everything else here is the same.
+      # transaction_wrapper, and with it this guarantee: its broadcasts defer to
+      # its own transactions' commits, or fire at once, and nothing the endpoint
+      # opened rolls back. The connection id and around_action below are the same.
       #
       # The actor's SSE connection id (sent as X-Pgbus-Connection) is exposed
       # for the duration of the action via Phlex::Reactive.current_connection_id,
@@ -377,8 +379,8 @@ module Phlex
 
       # verify_authorized (issue #168): open the tracking window, run the action,
       # then verify. Inside the transaction an unverified action rolls its
-      # mutation back (fail-closed); a `transaction: false` action has nothing to
-      # roll back, so its writes stay and only the request fails. with_tracking is
+      # mutation back (fail-closed); for a `transaction: false` action the
+      # endpoint has nothing to roll back, so only the request fails. with_tracking is
       # a bare yield's-worth of overhead; verify! is a no-op when the feature is
       # off / the action is skipped / something marked. The interceptor
       # (create_action's instrument!) marks the window on a real authorization

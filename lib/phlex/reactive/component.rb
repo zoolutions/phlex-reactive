@@ -97,7 +97,13 @@ module Phlex
       # defaults here too, so a caller that builds a definition with only
       # name/params/schema keeps working.
       ActionDefinition = Data.define(:name, :params, :schema, :transaction) do
-        def initialize(name:, params:, schema:, transaction: true) = super
+        def initialize(name:, params:, schema:, transaction: true)
+          unless [true, false].include?(transaction)
+            raise ArgumentError, "transaction: must be true or false, got #{transaction.inspect}"
+          end
+
+          super
+        end
       end
 
       # A declared client-side computation (data binding). `inputs`/`outputs` are

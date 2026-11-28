@@ -19,7 +19,7 @@
 # verify_authorized (ON by default): an action that completes WITHOUT any
 # authorization call raises Phlex::Reactive::AuthorizationNotVerified inside the
 # transaction — the mutation rolls back (fail-closed; an action declared
-# `transaction: false` has no endpoint transaction, so its writes stay). Satisfy
+# `transaction: false` has no endpoint transaction to roll back). Satisfy
 # it by calling one
 # of authorization_methods, calling `mark_authorized!` after a bespoke check, or
 # declaring `skip_verify_authorized` on a genuinely public component/action.
