@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_9e043644f0fd3a::t_4fcb67b85d54d0 9-28
+.github/workflows/main.yml
+  s_9e043644f0fd3a::t_bc90590143d9ef 54-73
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "848fda6a80b2a4e261ade9622c59cbdfed0d1aeb",
+  "prompts": {},
+  "sessions": {
+    "s_9e043644f0fd3a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "9d039026-be65-4fd3-b956-3b6007ebc21a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
