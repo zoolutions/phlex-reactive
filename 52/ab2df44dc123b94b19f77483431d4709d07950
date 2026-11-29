@@ -1,0 +1,60 @@
+spec/dummy/app/controllers/demos_controller.rb
+  s_236e151072362b::t_a90ae45994750c 871,881
+  s_236e151072362b::t_85066cc005dfc7 870,872,875,880,886
+app/javascript/phlex/reactive/core.min.js.map
+  ai_agent 5,8-9
+benchmark/client/debounce.bench.js
+  s_236e151072362b::t_b38012a2167f39 1-38
+spec/dummy/app/components/await_row_component.rb
+  s_236e151072362b::t_85066cc005dfc7 6-7,16,20,22-25,36-37,42-53
+spec/dummy/public/vendor/core.js
+  ai_agent 1,3-6,8
+spec/dummy/app/components/await_settled_page.rb
+  s_236e151072362b::t_85066cc005dfc7 11,14,18,25-27
+docs/app/views/docs/pages/actions_events.rb
+  s_236e151072362b::t_12cc71fa8f7af3 386-391,393-394,401-402
+app/javascript/phlex/reactive/runtime.js
+  s_236e151072362b::t_119de5db4e864d 1212-1226,1235-1251,1257-1258,1260-1262,1264,1266,1269,1277-1283,1294,2572-2574,4275-4276,4299-4305,4307-4308,4310-4312,4314-4316,4399-4402,4415-4421,4428
+app/javascript/phlex/reactive/reactive_controller.min.js.map
+  ai_agent 5,21-22
+spec/javascript/reactive_await_settled.test.js
+  s_236e151072362b::t_6573692cc743b9 413,417-431,434-460,462-500,626-664
+benchmark/client/index.bench.js
+  s_236e151072362b::t_b38012a2167f39 24
+Rakefile
+  s_236e151072362b::t_a90ae45994750c 36
+lib/phlex/reactive/await_settled.rb
+  s_236e151072362b::t_12cc71fa8f7af3 17-19
+CHANGELOG.md
+  s_236e151072362b::t_1de4c69c7f1928 31
+  s_236e151072362b::t_12cc71fa8f7af3 21-26
+spec/javascript/bundle_budget.test.js
+  s_236e151072362b::t_1de4c69c7f1928 245-248,340-342,518-519
+README.md
+  s_236e151072362b::t_12cc71fa8f7af3 1034-1053
+spec/system/await_settled_spec.rb
+  s_236e151072362b::t_a90ae45994750c 11-15,40-63,109,116-121
+  s_236e151072362b::t_f3a512d0c7f298 16-17
+app/javascript/phlex/reactive/reactive_controller.min.js
+  ai_agent 1,3-6,8
+app/javascript/phlex/reactive/core.min.js
+  ai_agent 1,3-6,8
+spec/dummy/public/vendor/reactive_controller.js
+  ai_agent 1,3-6,8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "52ab2df44dc123b94b19f77483431d4709d07950",
+  "prompts": {},
+  "sessions": {
+    "s_236e151072362b": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2d0447a9-a4c4-407c-8efd-14dc5769c740",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
