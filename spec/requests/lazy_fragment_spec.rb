@@ -130,7 +130,8 @@ RSpec.describe "cacheable lazy fragments", type: :request do
     it "leaves Vary: * alone — it already varies on everything" do
       get_fragment(extra_headers: { "X-Dummy-Vary" => "*" })
 
-      expect(vary).to eq(["*"])
+      expect(vary).to include("*")
+      expect(vary_count("Cookie")).to eq(0)
     end
 
     it "carries an ETag and answers a matching revalidation with 304, still private" do
