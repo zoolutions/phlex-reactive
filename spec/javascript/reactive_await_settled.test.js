@@ -410,15 +410,94 @@ test("an in-flight save (already flushed by a blur) holds the submit too", async
   expect(replays).toHaveLength(1)
 })
 
-test("the hold gives up after the request timeout and replays", async () => {
+test("a save that times out is a failure: the hold does not replay over it", async () => {
   document.head.innerHTML = '<meta name="phlex-reactive-timeout" content="30">'
   const controller = mount()
   const { el, replays } = form()
-  respond = () => new Promise(() => {})
+  // A server that never answers: the request's own timeout aborts it.
+  globalThis.fetch = (_url, init) =>
+    new Promise((_resolve, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)))
+  type(controller, document.getElementById("f"), 5000)
+  submit(el, document.getElementById("go"))
+  await tick(120)
+  expect(replays).toHaveLength(0)
+  expect(document.getElementById("r").getAttribute("data-reactive-error")).toBe("timeout")
+})
+
+test("a wait past twice the request timeout is released without a replay; a later click waits again", async () => {
+  document.head.innerHTML = '<meta name="phlex-reactive-timeout" content="20">'
+  const controller = mount()
+  const { el, replays } = form()
+  respond = () => new Promise(() => {}) // stuck in flight, whatever its timeout
   controller.dispatch({ params: { action: "slow" }, preventDefault() {} })
   submit(el, document.getElementById("go"))
-  await tick(60)
+  await tick(30)
+  expect(el.hasAttribute("data-reactive-awaiting")).toBe(true) // past one timeout: still waiting
+  await tick(30)
+  expect(replays).toHaveLength(0)
+  expect(el.hasAttribute("data-reactive-awaiting")).toBe(false)
+  expect(submit(el, document.getElementById("go")).defaultPrevented).toBe(true)
+})
+
+test("a held form inside the root a plain replace re-renders is replayed on the new form, with its submitter", async () => {
+  const markup = '<input id="f" name="title"><form action="/advance" method="post" data-reactive-await-settled><button type="submit" name="step" value="next">Go</button></form>'
+  const controller = mount("r", markup)
+  const replays = []
+  respond = () => {
+    // The reply replaces the root: a new node on the same id.
+    const fresh = document.createElement("div")
+    fresh.id = "r"
+    fresh.innerHTML = markup
+    document.getElementById("r").replaceWith(fresh)
+    const next = fresh.querySelector("form")
+    next.requestSubmit = (submitter) => replays.push({ form: next, submitter })
+    return ok()
+  }
+  type(controller, document.getElementById("f"), 5000)
+  const old = document.querySelector("form")
+  submit(old, old.querySelector("button"))
+  await controller.queue
+  await tick(5)
   expect(replays).toHaveLength(1)
+  expect(replays[0].form.isConnected).toBe(true)
+  expect(replays[0].submitter.value).toBe("next")
+  expect(replays[0].submitter.isConnected).toBe(true)
+})
+
+test("a held link with an id that a reply re-rendered is replayed on the new link", async () => {
+  const markup = '<input id="f" name="title"><a id="next" href="/next" data-reactive-await-settled>Next</a>'
+  const controller = mount("r", markup)
+  const clicked = []
+  respond = () => {
+    const fresh = document.createElement("div")
+    fresh.id = "r"
+    fresh.innerHTML = markup
+    document.getElementById("r").replaceWith(fresh)
+    const next = document.getElementById("next")
+    next.click = () => clicked.push(next)
+    return ok()
+  }
+  type(controller, document.getElementById("f"), 5000)
+  click(document.getElementById("next"))
+  await controller.queue
+  await tick(5)
+  expect(clicked).toHaveLength(1)
+  expect(clicked[0].isConnected).toBe(true)
+})
+
+test("a newer keystroke does not re-mark <html>: the count never touches 0 between timers", async () => {
+  const controller = mount()
+  const field = document.getElementById("f")
+  const changes = []
+  const observer = new window.MutationObserver((records) => changes.push(...records))
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-reactive-debouncing"] })
+  type(controller, field, 5000)
+  type(controller, field, 5000)
+  type(controller, field, 5000)
+  await tick(0)
+  observer.disconnect()
+  expect(changes).toHaveLength(1)
+  controller.disconnect()
 })
 
 // --- the declarative hold: links ---------------------------------------------
@@ -542,6 +621,47 @@ test("an await_settled trigger is not sent when the awaited save failed", async 
   await tick(5)
   await step.queue
   expect(sent).toEqual(["save"])
+})
+
+test("an await_settled trigger on the root a plain replace re-renders goes out through the new root", async () => {
+  const markup = '<input id="f" name="title"><button id="advance">Continue</button>'
+  const row = mount("row", markup)
+  respond = (action) => {
+    if (action === "save") {
+      // The default reply: a plain replace — a new root node on the same id.
+      const fresh = document.createElement("div")
+      fresh.id = "row"
+      fresh.setAttribute("data-controller", "reactive")
+      fresh.innerHTML = markup
+      document.getElementById("row").replaceWith(fresh)
+      const next = new ReactiveController()
+      next.element = fresh
+      next.tokenValue = "fresh"
+      next.connect()
+      controllers.push(next)
+    }
+    return ok()
+  }
+  type(row, document.getElementById("f"), 5000)
+  const button = document.getElementById("advance")
+  row.dispatch({ target: button, currentTarget: button, params: { action: "advance", params: "{}", awaitSettled: true }, preventDefault() {} })
+  await row.queue
+  await tick(5)
+  await controllers.at(-1).queue
+  expect(sent).toEqual(["save", "advance"])
+})
+
+test("a waiting await_settled trigger carries data-reactive-awaiting", async () => {
+  const row = mount("row", '<input id="f">')
+  const step = mount("step", '<button id="advance">Continue</button>')
+  type(row, document.getElementById("f"), 5000)
+  const button = document.getElementById("advance")
+  step.dispatch({ target: button, currentTarget: button, params: { action: "advance", params: "{}", awaitSettled: true }, preventDefault() {} })
+  expect(button.hasAttribute("data-reactive-awaiting")).toBe(true)
+  await row.queue
+  await tick(5)
+  await step.queue
+  expect(button.hasAttribute("data-reactive-awaiting")).toBe(false)
 })
 
 test("a second click on a waiting await_settled trigger is swallowed", async () => {

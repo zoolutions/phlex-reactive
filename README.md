@@ -1031,18 +1031,26 @@ on the marked link, made while a debounced dispatch is waiting or a reactive
 request is in flight, is held: the client sends every pending debounce on the
 page at once, waits until the last reply is applied, then replays it —
 `form.requestSubmit(submitter)`, so the submitter's `name`/`value`/`formaction`
-and Turbo's handling are kept, or the link's click. The held element carries
-`data-reactive-awaiting`; a second click meanwhile is swallowed. If a request
-failed in that wait, nothing is replayed and the failing root keeps its
-`data-reactive-error`. With nothing pending, the click goes out untouched. The
-request timeout (`<meta name="phlex-reactive-timeout">`) bounds the wait; a hold
-that outlasts it replays. A modified or middle click, or a link with `target`
-or `download`, is never held, and Turbo never prefetches a marked link (a
-prefetch would read the next page before the save lands).
-`on(..., await_settled: true)` waits the same way before it enqueues, and is
-refused with `debounce:`/`throttle:`.
+and Turbo's handling are kept, or the link's click. If the save's reply
+re-rendered the form or link (a plain replace of a root around it), the replay
+goes to the one now in its place: the same id, or the same position under its
+nearest ancestor with an id. The held element carries `data-reactive-awaiting`;
+a second click meanwhile is swallowed. If a request failed in that wait, the
+click is not replayed and the failing root keeps its `data-reactive-error`; the
+next click is judged afresh (the server stays the gate). With nothing pending,
+the click goes out untouched. A wait longer than twice the request timeout
+(`<meta name="phlex-reactive-timeout">`) means a request is stuck: the hold is
+released without a replay, and a later click waits again. A modified or middle
+click, or a link with `target` or `download`, is never held, and Turbo never
+prefetches a marked link (a prefetch would read the next page before the save
+lands). `on(..., await_settled: true)` waits the same way before it enqueues
+(through the root now on the same id, when the save's reply replaced it), its
+trigger carries `data-reactive-awaiting` meanwhile, and it is refused with
+`debounce:`/`throttle:`.
 
-The client also exposes the pieces:
+The client also exposes the pieces, from the entry the app already imports
+(`phlex/reactive/reactive_controller`, or `phlex/reactive/core` on the opt-in
+client — never both, each has its own count):
 
 ```js
 import {

@@ -867,18 +867,23 @@ class DemosController < ActionController::Base
   # Issue #475: a debounced autosave row beside a held "Continue". The POST
   # reads the title as the server sees it at that moment and refuses the
   # draft one, as the issue's step controller does.
+  # Every step POST the server received, in order (the spec reads it).
+  AWAIT_SETTLED_HITS = Concurrent::Array.new
+
   def await_settled
     todo = Todo.create!(title: "draft")
-    render_component AwaitSettledPage.new(todo:, inside: params[:inside].present?)
+    render_component AwaitSettledPage.new(todo:, inside: params[:inside].present?, same_root: params[:same_root].present?)
   end
 
   def await_settled_advance
     todo = Todo.find(params[:todo_id])
+    via = params[:alt].presence || params[:step].to_s
+    AWAIT_SETTLED_HITS << via
     if todo.title == "draft"
       render html: %(<p data-testid="refused">Every row needs a title</p>).html_safe,
         layout: true, status: :unprocessable_content
     else
-      query = { todo_id: todo.id, via: params[:step].to_s, seen: todo.title }.to_query
+      query = { todo_id: todo.id, via:, seen: todo.title }.to_query
       redirect_to "/await_settled/done?#{query}", status: :see_other
     end
   end

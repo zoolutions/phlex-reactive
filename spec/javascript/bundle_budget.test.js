@@ -242,8 +242,10 @@ const SLACK = 250
 // re-mint, and reactive:subscribed on each connect) adds 271 B: 43,707 B; its validation fixes
 // (a re-mint opens from the roots' watermarks, no resume point) 43,632 B.
 // Issue #475 (the pending-debounce count, flushReactiveDebounces, reactiveSettled and the
-// data-reactive-await-settled hold, in the runtime) adds 741 B: 44,373 B.
-const BUNDLE_GZIP_CEILING = 44_373
+// data-reactive-await-settled hold, in the runtime) adds 741 B: 44,373 B; its validation fixes (no
+// replay past a stuck request, the replay follows a re-rendered root/form/link, the waiting
+// trigger's marker, no re-mark per keystroke) 208 B: 44,581 B.
+const BUNDLE_GZIP_CEILING = 44_581
 const TARGET_BUNDLE_GZIP = 22_700
 // The split core (the runtime + the import table). The monolith was 22,272 B;
 // phase 1 (the loader) brought it to 22,787 B, phase 2 (persist + editors
@@ -335,8 +337,9 @@ const TARGET_BUNDLE_GZIP = 22_700
 // Issue #474 (the subscribe marker, table entry and loader, and a subscribing root's own
 // X-Pgbus-Connection) adds 61 B: 20,046 B; its review fix (only a minted source's connection
 // id counts) 7 B: 20,053 B.
-// Issue #475 (the pending-debounce count, the flush, the settled wait and the hold) adds 773 B: 20,826 B.
-const CORE_GZIP_CEILING = 20_826
+// Issue #475 (the pending-debounce count, the flush, the settled wait and the hold) adds 773 B: 20,826 B;
+// its validation fixes 202 B: 21,028 B.
+const CORE_GZIP_CEILING = 21_028
 const FEATURE_GZIP_CEILINGS = {
   // Issue #319 (bulk selection) took it from 5,360 B to 5,967 B; its review
   // fixes to 6,015 B. Issue #310 (listeners and seeds as closures, no
@@ -512,8 +515,8 @@ const FEATURE_GZIP_CEILINGS = {
 // the permanent sources box instead (+65 B, +66 B) 53,045 B; its review fixes (+7 B core,
 // +23 B subscribe) 53,075 B. Issue #478 (+332 B subscribe: the catch-up) 53,407 B;
 // its validation fixes (-85 B subscribe) 53,322 B.
-// Issue #475 (+773 B core) 54,095 B.
-const SPLIT_TOTAL_GZIP_CEILING = 54_095
+// Issue #475 (+773 B core) 54,095 B; its validation fixes (+202 B core) 54,297 B.
+const SPLIT_TOTAL_GZIP_CEILING = 54_297
 // The maintainer's target for the core. Asserted as the ratchet when met.
 const TARGET_CORE_GZIP = 10 * 1024
 

@@ -383,18 +383,23 @@ module Views
                 is sent at once, and once the last reply is applied the submit is
                 replayed with `requestSubmit(submitter)` (its `name`/`value` and
                 Turbo's handling kept) or the link is clicked again.
-              - A failure in that wait keeps it held; the failing root keeps its
-                `data-reactive-error`. With nothing pending, the click is untouched.
+              - When the save's reply re-rendered the form or link (a plain replace of
+                a root around it), the replay goes to the one now in its place: the
+                same id, or the same position under its nearest ancestor with an id.
+              - A failure in that wait means no replay; the failing root keeps its
+                `data-reactive-error`, and the next click is judged afresh. With
+                nothing pending, the click is untouched.
               - The held element carries `data-reactive-awaiting`, and a second click
-                meanwhile is swallowed. The request timeout bounds the wait.
+                meanwhile is swallowed. A wait past twice the request timeout is
+                released without a replay.
               - A modified or middle click, or a link with `target`/`download`, is
                 never held; Turbo never prefetches a marked link.
               - `await_settled:` is refused with `debounce:`/`throttle:`.
 
               The client exports the pieces — `reactiveDebounceCount()` (with
               `<html data-reactive-debouncing>`), `flushReactiveDebounces()` and
-              `await reactiveSettled({ timeout })` — from
-              `phlex/reactive/reactive_controller`. A pending debounce is counted
+              `await reactiveSettled({ timeout })` — from the entry the app imports
+              (`phlex/reactive/reactive_controller`, or `phlex/reactive/core`). A pending debounce is counted
               apart from the activity count: `reactive:idle` still means no request
               in flight.
             MD

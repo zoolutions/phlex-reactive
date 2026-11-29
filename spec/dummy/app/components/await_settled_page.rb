@@ -8,19 +8,23 @@ class AwaitSettledPage < ApplicationComponent
 
   # inside: renders the row inside the held form, where Enter in the
   # debounced field submits it (no blur).
-  def initialize(todo:, inside: false)
+  def initialize(todo:, inside: false, same_root: false)
     @todo = todo
     @inside = inside
+    @same_root = same_root
   end
 
   def view_template
-    render AwaitRowComponent.new(todo: @todo) unless @inside
+    render AwaitRowComponent.new(todo: @todo, same_root: @same_root) unless @inside
     render AwaitStepComponent.new(todo: @todo)
 
     form(action: "/await_settled/advance", method: "post", **reactive_await_settled(data: { testid: "held-form" })) do
       render AwaitRowComponent.new(todo: @todo) if @inside
       input(type: "hidden", name: "todo_id", value: @todo.id)
       button(type: "submit", name: "step", value: "two", data: { testid: "continue" }) { "Continue" }
+      # The submitter's formaction/formmethod must survive the replay.
+      button(type: "submit", formaction: "/await_settled/advance?alt=formaction", formmethod: "post",
+        data: { testid: "continue-formaction" }) { "Continue (formaction)" }
       # The spec makes this one not take focus on click (Safari): no blur flush.
       button(type: "submit", name: "step", value: "unfocused", data: { testid: "continue-unfocused" }) do
         "Continue (no focus)"

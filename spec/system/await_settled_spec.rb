@@ -8,8 +8,13 @@ require "system_helper"
 # assertion reads what the SERVER saw (the title it read when the click
 # arrived), never a timing.
 RSpec.describe "A click that waits for pending debounced saves (issue #475)", type: :system do
-  def open_page(inside: false)
-    visit(inside ? "/await_settled?inside=1" : "/await_settled")
+  before { DemosController::AWAIT_SETTLED_HITS.clear }
+
+  def hits = DemosController::AWAIT_SETTLED_HITS.to_a
+
+  def open_page(inside: false, same_root: false)
+    query = { inside:, same_root: }.select { |_, on| on }.transform_values { 1 }.to_query
+    visit("/await_settled?#{query}")
     page.find("#await-row[data-reactive-connected]")
     page.find("#await-step[data-reactive-connected]")
   end
@@ -30,6 +35,30 @@ RSpec.describe "A click that waits for pending debounced saves (issue #475)", ty
     find("[data-testid='continue']").click
 
     expect(page).to have_css("[data-testid='done']", text: "two: Hello")
+  end
+
+  it "keeps the submitter's formaction and formmethod on the replay" do
+    open_page
+    type_title("Hello")
+    find("[data-testid='continue-formaction']").click
+
+    expect(page).to have_css("[data-testid='done']", text: "formaction: Hello")
+  end
+
+  it "replays a held form inside the root the save's plain replace re-rendered" do
+    open_page(same_root: true)
+    type_title("Hello")
+    find("[data-testid='row-continue']").click
+
+    expect(page).to have_css("[data-testid='done']", text: "in-root: Hello")
+  end
+
+  it "sends an await_settled trigger on the root the save's plain replace re-rendered" do
+    open_page(same_root: true)
+    type_title("Hello")
+    find("[data-testid='row-advance']").click
+
+    expect(page).to have_css("[data-testid='row-seen']", text: "Hello")
   end
 
   it "holds a submit that skips the blur: a button that takes no focus" do
@@ -77,16 +106,18 @@ RSpec.describe "A click that waits for pending debounced saves (issue #475)", ty
     expect(page.evaluate_script("window.__noReload")).to eq("alive")
   end
 
-  it "a failed save keeps the form held: no submit, the row keeps its error marker" do
+  it "a failed save is not replayed over: the server never sees that submit, the row keeps its error marker" do
     open_page
-    page.execute_script('window.__noReload = "alive"')
     type_title("boom")
     find("[data-testid='continue']").click
 
     expect(page).to have_css("#await-row[data-reactive-error='http']")
     expect(page).to have_no_css("[data-reactive-awaiting]")
-    expect(page).to have_no_css("[data-testid='done']")
-    expect(page).to have_no_css("[data-testid='refused']")
-    expect(page.evaluate_script("window.__noReload")).to eq("alive")
+    expect(page).to have_no_css("html[data-reactive-active]")
+    # A later, unheld submit is the barrier: a wrongly replayed "two" would
+    # have reached the server before it.
+    find("[data-testid='continue-unheld']").click
+    expect(page).to have_css("[data-testid='refused']")
+    expect(hits).to eq(["unheld"])
   end
 end

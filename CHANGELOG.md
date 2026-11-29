@@ -18,15 +18,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   reactive trigger. A marked submit or click made while a debounce is pending
   or a request is in flight is held: the client sends every pending debounce
   on the page at once, waits until the last reply is applied, then replays it
-  (`requestSubmit(submitter)` through Turbo, or the link's click). A failure in
-  that wait keeps it held, and the failing root keeps its error marker. With
-  nothing pending the click is untouched; the request timeout bounds the wait.
-  A marked link is never prefetched by Turbo. The client exports the pieces:
+  (`requestSubmit(submitter)` through Turbo, or the link's click), to the
+  element now in its place when the save's reply re-rendered it. A failure in
+  that wait means no replay, and the failing root keeps its error marker; a
+  wait past twice the request timeout is released without a replay. With
+  nothing pending the click is untouched. A marked link is never prefetched by
+  Turbo. The client exports the pieces:
   `reactiveDebounceCount()` (with `<html data-reactive-debouncing>`),
   `flushReactiveDebounces()` and `reactiveSettled({ timeout })`. A pending
   debounce is counted apart from the activity count, so `reactive:idle` and
   `data-reactive-active` keep their meaning. `await_settled:` is a new reserved
-  keyword on `on()`. The default bundle grows by 741 B gzip (the split core by 773 B).
+  keyword on `on()`. The default bundle grows by 949 B gzip (the split core by 975 B).
 
 - **Phlex 3 (phlex-rails 3).** The gemspec takes `phlex-rails >= 2.0, < 4`,
   and the gem's own bundle tracks Phlex 3.0.0.beta1. Bundler picks a

@@ -14,8 +14,9 @@ module Phlex
     # waiting or a reactive request is in flight, is held: the client sends
     # every pending debounce on the page at once, waits until the page has
     # settled, and then replays the submit (requestSubmit with the original
-    # submitter, through Turbo) or the click. If a request failed meanwhile it
-    # is not replayed. With nothing pending the click goes out as usual.
+    # submitter, through Turbo) or the click — on the element now in its place
+    # when the save's reply re-rendered it. If a request failed meanwhile it is
+    # not replayed. With nothing pending the click goes out as usual.
     #
     # Every reactive component has it; include this module in any other Phlex
     # view (a page, a layout) that renders such a form or link. A reactive
