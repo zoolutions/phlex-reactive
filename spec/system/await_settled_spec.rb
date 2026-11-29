@@ -1,0 +1,92 @@
+# frozen_string_literal: true
+
+require "system_helper"
+
+# Issue #475: a click that must follow the page's pending debounced saves.
+# The row's save is debounced (800 ms) and slow (0.5 s on the server); the
+# step POST refuses while the server still has the draft title. Every
+# assertion reads what the SERVER saw (the title it read when the click
+# arrived), never a timing.
+RSpec.describe "A click that waits for pending debounced saves (issue #475)", type: :system do
+  def open_page(inside: false)
+    visit(inside ? "/await_settled?inside=1" : "/await_settled")
+    page.find("#await-row[data-reactive-connected]")
+    page.find("#await-step[data-reactive-connected]")
+  end
+
+  def type_title(text) = find("[data-testid='title']").fill_in(with: text)
+
+  it "without the hold, the click beats the save: the server refuses the draft (the race)" do
+    open_page
+    type_title("Hello")
+    find("[data-testid='continue-unheld']").click
+
+    expect(page).to have_css("[data-testid='refused']", text: "Every row needs a title")
+  end
+
+  it "a held form submits only after the save landed, with its submitter" do
+    open_page
+    type_title("Hello")
+    find("[data-testid='continue']").click
+
+    expect(page).to have_css("[data-testid='done']", text: "two: Hello")
+  end
+
+  it "holds a submit that skips the blur: a button that takes no focus" do
+    open_page
+    page.execute_script(<<~JS)
+      document.querySelector("[data-testid='continue-unfocused']").addEventListener("mousedown", (e) => e.preventDefault())
+    JS
+    type_title("Hello")
+    find("[data-testid='continue-unfocused']").click
+
+    expect(page).to have_css("[data-testid='done']", text: "unfocused: Hello")
+  end
+
+  it "holds a programmatic requestSubmit()" do
+    open_page
+    type_title("Hello")
+    page.execute_script("document.querySelector(\"[data-testid='held-form']\").requestSubmit()")
+
+    expect(page).to have_css("[data-testid='done']", text: ": Hello")
+  end
+
+  it "holds Enter in the debounced field inside the form" do
+    open_page(inside: true)
+    type_title("Hello")
+    find("[data-testid='title']").send_keys(:enter)
+
+    expect(page).to have_css("[data-testid='done']", text: "two: Hello")
+  end
+
+  it "holds a marked link until the save landed" do
+    open_page
+    type_title("Hello")
+    find("[data-testid='next']").click
+
+    expect(page).to have_css("[data-testid='done']", text: "link: Hello")
+  end
+
+  it "on(..., await_settled: true) enqueues its action after the save landed" do
+    open_page
+    page.execute_script('window.__noReload = "alive"')
+    type_title("Hello")
+    find("[data-testid='advance']").click
+
+    expect(page).to have_css("[data-testid='step-seen']", text: "Hello")
+    expect(page.evaluate_script("window.__noReload")).to eq("alive")
+  end
+
+  it "a failed save keeps the form held: no submit, the row keeps its error marker" do
+    open_page
+    page.execute_script('window.__noReload = "alive"')
+    type_title("boom")
+    find("[data-testid='continue']").click
+
+    expect(page).to have_css("#await-row[data-reactive-error='http']")
+    expect(page).to have_no_css("[data-reactive-awaiting]")
+    expect(page).to have_no_css("[data-testid='done']")
+    expect(page).to have_no_css("[data-testid='refused']")
+    expect(page.evaluate_script("window.__noReload")).to eq("alive")
+  end
+end

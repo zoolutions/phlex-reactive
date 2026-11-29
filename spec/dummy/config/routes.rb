@@ -141,6 +141,9 @@ Rails.application.routes.draw do
   get "blur_menu" => "demos#blur_menu" # issue #399: js.blur
   get "click_op" => "demos#click_op" # issue #471: js.click
   get "drop_zone" => "demos#drop_zone" # issue #433: on_client prevent: false
+  get "await_settled" => "demos#await_settled" # issue #475: a click that waits for pending saves
+  post "await_settled/advance" => "demos#await_settled_advance"
+  get "await_settled/done" => "demos#await_settled_done"
   get "conditional_confirm" => "demos#conditional_confirm"
   get "schedule_confirm" => "demos#schedule_confirm"
   get "optimistic" => "demos#optimistic"

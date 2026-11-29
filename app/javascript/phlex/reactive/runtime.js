@@ -1061,7 +1061,10 @@ export function recordReactiveError({ action = null, kind, status = null, root =
 export function exitReactiveActivity() {
   if (activityCount === 0) return
   activityCount--
-  if (activityCount === 0) syncReactiveActivity("reactive:idle")
+  if (activityCount === 0) {
+    syncReactiveActivity("reactive:idle")
+    noteSettledWindow(activityErrors)
+  }
 }
 
 // The current in-flight count — a test seam and a runtime read (an app can gate an
@@ -1097,6 +1100,187 @@ function syncReactiveActivity(eventName) {
     const detail = idle ? { count: activityCount, errors: activityErrors.slice() } : { count: activityCount }
     document.dispatchEvent(new CustomEvent(eventName, { detail }))
   }
+}
+
+// --- Pending debounces, the flush and the settled wait (issue #475) --------
+// A debounce timer that has not fired is an edit the server has not seen, so
+// a click that must follow the page's saves ("Continue") has to see it too.
+// Every armed #debounce timer, on every root, is one flush closure in this
+// Set: added when the timer is armed, removed in #clearDebounce, the one place
+// a timer ends (it fired, a blur flushed it, a newer keystroke replaced it, or
+// the root disconnected), so the count cannot drift. It is counted APART from
+// the activity count: a pending debounce is not a request, and reactive:idle,
+// <html data-reactive-active> (a global spinner) and the busy window's error
+// list keep their meaning while the user types. <html data-reactive-debouncing>
+// is present while the Set is not empty.
+//
+// "Settled" is both at zero: nothing waits and nothing is in flight.
+// reactiveSettled() resolves then, with every failure raised while it waited
+// (each busy window's errors, from each idle edge), so a caller can tell a
+// save that failed from one that landed.
+const DEBOUNCING_ATTR = "data-reactive-debouncing"
+
+const pendingDebounces = new Set()
+let settledWaiters = []
+
+function trackDebounce(flush) {
+  pendingDebounces.add(flush)
+  if (pendingDebounces.size === 1) syncDebouncing()
+}
+
+function untrackDebounce(flush) {
+  if (!pendingDebounces.delete(flush) || pendingDebounces.size > 0) return
+  syncDebouncing()
+  // A microtask later: a timer is cleared just BEFORE its run() enqueues
+  // the request, which then counts as activity, so the settle is not this.
+  queueMicrotask(releaseSettled)
+}
+
+function syncDebouncing() {
+  const root = typeof document !== "undefined" ? document.documentElement : null
+  root?.toggleAttribute?.(DEBOUNCING_ATTR, pendingDebounces.size > 0)
+}
+
+// How many debounced dispatches (and on_client waits) are armed on the page.
+export function reactiveDebounceCount() {
+  return pendingDebounces.size
+}
+
+// Fire every pending debounce on the page now, exactly once each: its timer
+// and blur listener go with it, as on a blur.
+export function flushReactiveDebounces() {
+  for (const flush of [...pendingDebounces]) if (pendingDebounces.has(flush)) flush()
+}
+
+const settledNow = () => activityCount === 0 && pendingDebounces.size === 0
+
+// Resolves with { count: 0, errors } once nothing waits or runs — at once,
+// with no errors, when that is already so. `timeout` (ms) gives up: it then
+// resolves with timedOut: true and the errors seen so far.
+export function reactiveSettled({ timeout } = {}) {
+  if (settledNow()) return Promise.resolve({ count: 0, errors: [] })
+  return new Promise((resolve) => {
+    const waiter = { resolve, errors: [], timer: null }
+    if (Number(timeout) > 0) {
+      waiter.timer = setTimeout(() => {
+        settledWaiters = settledWaiters.filter((other) => other !== waiter)
+        resolve({ count: activityCount, errors: waiter.errors, timedOut: true })
+      }, Number(timeout))
+    }
+    settledWaiters.push(waiter)
+  })
+}
+
+// An idle edge: its window's failures belong to every wait still open.
+function noteSettledWindow(errors) {
+  if (settledWaiters.length === 0) return
+  for (const waiter of settledWaiters) waiter.errors.push(...errors)
+  releaseSettled()
+}
+
+function releaseSettled() {
+  if (!settledNow() || settledWaiters.length === 0) return
+  const waiters = settledWaiters
+  settledWaiters = []
+  for (const waiter of waiters) {
+    clearTimeout(waiter.timer)
+    waiter.resolve({ count: 0, errors: waiter.errors })
+  }
+}
+
+export function __resetReactiveDebouncesForTest() {
+  pendingDebounces.clear()
+  for (const waiter of settledWaiters) clearTimeout(waiter.timer)
+  settledWaiters = []
+  syncDebouncing()
+}
+
+// The per-request timeout (issue #101): <meta name="phlex-reactive-timeout">,
+// 30000 ms when missing or not a positive number.
+function requestTimeoutMs() {
+  const ms = Number(globalThis.document?.querySelector?.('meta[name="phlex-reactive-timeout"]')?.content)
+  return Number.isFinite(ms) && ms > 0 ? ms : 30000
+}
+
+// --- A click that waits for the page to settle (issue #475) ------------------
+// data-reactive-await-settled on a <form> (or its submit button) or an <a
+// href>: a submit or plain click while something is pending or in flight is
+// held — cancelled and stopped before any other listener (Turbo's included)
+// hears it — every pending debounce is flushed, and once the page has settled
+// the action is replayed: form.requestSubmit(submitter), which keeps the
+// submitter's name/value/formaction and goes through Turbo as the original
+// would have, or link.click(). A failure in that wait keeps it held (the
+// failing roots keep their error markers; a later click tries again). The
+// request timeout bounds the wait; a hold that outlasts it replays. With
+// nothing pending the event is left alone. The held element carries
+// data-reactive-awaiting, and a repeat submit or click while it does is
+// swallowed. A link click that opens elsewhere (a modifier key, another
+// button, target, download) is never held, and Turbo never prefetches a
+// marked link: a prefetch reads the next page on hover, before the saves
+// land, and the replayed click would show that stale copy. Window capture
+// listeners: a form in a plain view, outside any reactive root, works the same.
+const AWAIT_SETTLED_ATTR = "data-reactive-await-settled"
+const AWAITING_ATTR = "data-reactive-awaiting"
+
+const replaying = new WeakSet()
+let awaitSettledListeners = null
+
+const awaitsSettled = (el) => el?.hasAttribute?.(AWAIT_SETTLED_ATTR) === true && el.getAttribute(AWAIT_SETTLED_ATTR) !== "false"
+
+function holdUntilSettled(event, el, replay) {
+  if (replaying.has(el) || settledNow()) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  if (el.hasAttribute(AWAITING_ATTR)) return
+  el.setAttribute(AWAITING_ATTR, "")
+  flushReactiveDebounces()
+  reactiveSettled({ timeout: requestTimeoutMs() }).then(({ errors }) => {
+    el.removeAttribute(AWAITING_ATTR)
+    if (errors.length > 0 || !el.isConnected) return
+    replaying.add(el)
+    try {
+      replay()
+    } finally {
+      replaying.delete(el)
+    }
+  })
+}
+
+function onAwaitSubmit(event) {
+  const form = event.target
+  if (form?.tagName !== "FORM") return
+  const submitter = event.submitter ?? null
+  if (!awaitsSettled(form) && !awaitsSettled(submitter)) return
+  holdUntilSettled(event, form, () => {
+    if (submitter?.isConnected && submitter.form === form) form.requestSubmit(submitter)
+    else form.requestSubmit()
+  })
+}
+
+function onAwaitClick(event) {
+  if (event.defaultPrevented || event.button !== 0) return
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  const link = event.target?.closest?.("a[href]")
+  if (!link || !awaitsSettled(link) || link.hasAttribute("download")) return
+  const target = link.getAttribute("target")
+  if (target && target !== "_self") return
+  holdUntilSettled(event, link, () => link.click())
+}
+
+export function registerReactiveAwaitSettled() {
+  if (awaitSettledListeners) return
+  if (typeof window === "undefined" || typeof window.addEventListener !== "function") return
+  awaitSettledListeners = {
+    submit: onAwaitSubmit,
+    click: onAwaitClick,
+    "turbo:before-prefetch": (event) => awaitsSettled(event.target) && event.preventDefault(),
+  }
+  for (const [name, fn] of Object.entries(awaitSettledListeners)) window.addEventListener(name, fn, true)
+}
+
+export function __resetReactiveAwaitSettledForTest() {
+  for (const [name, fn] of Object.entries(awaitSettledListeners ?? {})) window.removeEventListener(name, fn, true)
+  awaitSettledListeners = null
 }
 
 // --- Reactive request totals (issue #279) ----------------------------------
@@ -1147,6 +1331,7 @@ export function registerReactiveActions() {
   registerReactiveKeep()
   registerReactiveRejectedFiles()
   registerReactiveImageFallback()
+  registerReactiveAwaitSettled()
   registerReactivePlaintext()
   registerReactiveOffline()
   registerReactiveDev()
@@ -2356,6 +2541,9 @@ function serverRoot(from, selector, stop) {
 // dispatch to the server root above it. A dispatch for a root that has not
 // connected yet (a dormant root being woken) waits here until it does.
 const rootControllers = new WeakMap()
+// The on(..., await_settled: true) triggers waiting for the page to settle
+// (issue #475), so a repeat click while one waits is swallowed.
+const awaitingTriggers = new WeakSet()
 const heldForwards = new WeakMap()
 
 // Dirty tracking with its navigate-away guard, and the paste-trigger gate:
@@ -3520,8 +3708,19 @@ export default class extends Controller {
     // modifier params (issue #80). The client decides preventDefault behavior
     // from event.params — set by the Ruby on() — never by sniffing the
     // Stimulus descriptor.
-    const { action, params, debounce, throttle, confirm, confirmWhen, outside, window: windowBound, optimistic, prevent } =
-      event.params
+    const {
+      action,
+      params,
+      debounce,
+      throttle,
+      confirm,
+      confirmWhen,
+      outside,
+      window: windowBound,
+      optimistic,
+      prevent,
+      awaitSettled,
+    } = event.params
     if (!action) return
 
     // The pending-state hint (issue #181): data-reactive-busy-param. During a
@@ -3610,7 +3809,7 @@ export default class extends Controller {
     // conditional form is the bindings feature's: on the opt-in client its
     // answer may come a moment later (a promise), once the module is here.
     const message = this.#effectiveConfirmMessage(confirm, confirmWhen)
-    const proceed = () => this.#proceed(target, action, params, debounce, throttle, optimistic, busy)
+    const proceed = () => this.#proceed(target, action, params, debounce, throttle, optimistic, busy, awaitSettled)
 
     // No message → proceed straight away (unchanged fast path).
     if (!message) return proceed()
@@ -4025,7 +4224,7 @@ export default class extends Controller {
   // Split out of dispatch so both the no-confirm fast path and the post-confirm
   // microtask share one place (issue #55). `target` is captured up front because
   // this can run in a later microtask, after event.target has been reset.
-  #proceed(target, action, params, debounce, throttle, optimistic, busy) {
+  #proceed(target, action, params, debounce, throttle, optimistic, busy, awaitSettled) {
     // Lifecycle veto point (issue #79): one cancelable reactive:before-dispatch
     // per user gesture — post-preventDefault, post-confirm, PRE-debounce (and
     // PRE-throttle, the same timing). event.preventDefault() skips the
@@ -4039,6 +4238,15 @@ export default class extends Controller {
       element: this.element,
     }, { cancelable: true })
     if (before.defaultPrevented) return
+
+    // on(..., await_settled: true) (issue #475): flush the page's pending
+    // debounces and enqueue only once the page has settled — not at all when
+    // a failure was raised meanwhile, or the root left. Nothing pending: now.
+    // A repeat click while it waits is swallowed. (Ruby refuses it with
+    // debounce:/throttle:.)
+    if (awaitSettled && (!settledNow() || awaitingTriggers.has(target ?? this.element))) {
+      return this.#afterSettled(target ?? this.element, () => this.#enqueue(action, params, optimistic, target, busy))
+    }
 
     // Debounced trigger (e.g. on(:update, event: "input", debounce: 300)):
     // coalesce rapid events into ONE round trip after a quiet period, instead of
@@ -4058,6 +4266,17 @@ export default class extends Controller {
     if (throttleMs > 0) return this.#throttleDispatch(target, throttleMs, action, params, optimistic, busy)
 
     return this.#enqueue(action, params, optimistic, target, busy)
+  }
+
+  #afterSettled(key, run) {
+    if (awaitingTriggers.has(key)) return
+    awaitingTriggers.add(key)
+    flushReactiveDebounces()
+    return reactiveSettled({ timeout: this.#timeoutMs() }).then(({ errors }) => {
+      awaitingTriggers.delete(key)
+      if (errors.length > 0 || this.element?.isConnected === false) return
+      return run()
+    })
   }
 
   // Apply the optimistic hint ONCE (recording its inverse) and chain the round
@@ -4151,6 +4370,8 @@ export default class extends Controller {
     let pending = this.#debounceTimers.get(target)
     if (!pending) this.#debounceTimers.set(target, (pending = new Map()))
     pending.set(key, { timer, flush })
+    // Issue #475: counted and flushable page-wide until #clearDebounce.
+    trackDebounce(flush)
   }
 
   #clearDebounce(target, key) {
@@ -4159,6 +4380,7 @@ export default class extends Controller {
     if (!pending) return
     clearTimeout(pending.timer)
     target?.removeEventListener?.("blur", pending.flush)
+    untrackDebounce(pending.flush)
     byKey.delete(key)
     if (byKey.size === 0) this.#debounceTimers.delete(target)
   }
@@ -5236,10 +5458,7 @@ export default class extends Controller {
   // timeout (which would reintroduce the wedged-queue bug) or set a zero/negative
   // window that aborts instantly.
   #timeoutMs() {
-    if (this.#timeoutMsCache != null) return this.#timeoutMsCache
-    const raw = document.querySelector('meta[name="phlex-reactive-timeout"]')?.content
-    const ms = Number(raw)
-    return (this.#timeoutMsCache = Number.isFinite(ms) && ms > 0 ? ms : 30000)
+    return (this.#timeoutMsCache ??= requestTimeoutMs())
   }
 
   // CSRF token and connection id are read LIVE (not cached) on purpose: Rails

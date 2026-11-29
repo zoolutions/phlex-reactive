@@ -678,6 +678,7 @@ Use in controllers: `render turbo_stream: Counter.replace(counter)`.
 | `reactive_dormant` / `reactive_root(dormant: true)` | Mount the controller on first use: the root renders `data-reactive-dormant="reactive"` instead of `data-controller="reactive"` until one of its triggers fires. Class-level and inherited (`reactive_dormant false` turns it off again), or per render (`reactive_attrs(dormant: true)` too). Needs `import "phlex/reactive/early"`. See the dormant roots note under [Installation](#installation). |
 | `on(:action, event: "click", **params)` | Spread onto a trigger element. Adds `type=button` for clicks. |
 | `on(:action, event: "input", debounce: 300)` | Coalesce rapid events into one round trip after a quiet period (live-as-you-type). |
+| `reactive_await_settled` / `on(:action, await_settled: true)` | Hold a "Continue" (a form submit, a link click, a reactive trigger) until every pending debounced save on the page has been sent and applied; not at all if one failed. See [Wait for pending saves](#wait-for-pending-saves--reactive_await_settled--await_settled). |
 | `on(:action, event: "keydown.enter")` | Fire only on a specific key — Enter-to-submit / Escape-to-cancel — via Stimulus's native keyboard filter (`event:` passes straight through). See [Keyboard triggers](#keyboard-triggers-enter-to-submit--escape-to-cancel). |
 | `on(:action, confirm: "Sure?")` | Gate a destructive trigger behind a confirmation. Defaults to `window.confirm`; override the dialog with [`setConfirmResolver`](#custom-confirmation-dialogs-setconfirmresolver). |
 | `on(:search, listnav: "[role=option]")` | Add combobox keyboard navigation — Arrow keys move a client-side highlight, Enter picks (clicks the option's own trigger), Escape clears. See [Combobox keyboard navigation](#combobox-keyboard-navigation-listnav). |
@@ -1005,6 +1006,60 @@ Omit `debounce:` for the immediate-dispatch default.
 # Recompute a total live as the user types, without hammering the endpoint.
 input(**mix(on(:update, event: "input", debounce: 300), name: "quantity", value: @item.quantity))
 ```
+
+#### Wait for pending saves — `reactive_await_settled` / `await_settled:`
+
+A page that mixes debounced autosave fields with a plain "Continue" has a race:
+the click can reach the server before the last edit is saved (and a submit
+that skips the blur — Enter in the field, a button that takes no focus, a
+`requestSubmit()` — leaves the save in its timer). Mark the click instead:
+
+```ruby
+# A form or a link in any Phlex view (include Phlex::Reactive::AwaitSettled
+# in a view that is not a reactive component):
+form(action: advance_list_path(list), method: "post", **reactive_await_settled) do
+  button(type: "submit", name: "step", value: "next") { "Continue" }
+end
+a(href: next_step_path, **reactive_await_settled) { "Next" }
+
+# A reactive trigger on another root:
+button(**on(:advance, await_settled: true)) { "Continue" }
+```
+
+A submit of the marked form (or by a marked submit button), or a plain click
+on the marked link, made while a debounced dispatch is waiting or a reactive
+request is in flight, is held: the client sends every pending debounce on the
+page at once, waits until the last reply is applied, then replays it —
+`form.requestSubmit(submitter)`, so the submitter's `name`/`value`/`formaction`
+and Turbo's handling are kept, or the link's click. The held element carries
+`data-reactive-awaiting`; a second click meanwhile is swallowed. If a request
+failed in that wait, nothing is replayed and the failing root keeps its
+`data-reactive-error`. With nothing pending, the click goes out untouched. The
+request timeout (`<meta name="phlex-reactive-timeout">`) bounds the wait; a hold
+that outlasts it replays. A modified or middle click, or a link with `target`
+or `download`, is never held, and Turbo never prefetches a marked link (a
+prefetch would read the next page before the save lands).
+`on(..., await_settled: true)` waits the same way before it enqueues, and is
+refused with `debounce:`/`throttle:`.
+
+The client also exposes the pieces:
+
+```js
+import {
+  reactiveDebounceCount, flushReactiveDebounces, reactiveSettled,
+} from "phlex/reactive/reactive_controller"
+
+reactiveDebounceCount()        // debounces armed on the page (<html data-reactive-debouncing> while > 0)
+flushReactiveDebounces()       // send them all now, once each
+const { errors } = await reactiveSettled()          // nothing waiting, nothing in flight
+await reactiveSettled({ timeout: 5000 })           // { timedOut: true, ... } when it gives up
+```
+
+A pending debounce is counted apart from the activity count, so
+`reactive:idle` and `<html data-reactive-active>` keep meaning "no request in
+flight". `reactiveSettled()` resolves at once (`errors: []`) when nothing waits
+or runs, otherwise once both are at zero, with every failure raised while it
+waited.
 
 **Event modifiers — `outside:`, `window:`, `once:`, `throttle:`.** Four more
 `on(...)` options cover the page-level trigger patterns that otherwise need a

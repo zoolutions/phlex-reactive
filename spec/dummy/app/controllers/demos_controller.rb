@@ -864,6 +864,30 @@ class DemosController < ActionController::Base
     render plain: "stalled"
   end
 
+  # Issue #475: a debounced autosave row beside a held "Continue". The POST
+  # reads the title as the server sees it at that moment and refuses the
+  # draft one, as the issue's step controller does.
+  def await_settled
+    todo = Todo.create!(title: "draft")
+    render_component AwaitSettledPage.new(todo:, inside: params[:inside].present?)
+  end
+
+  def await_settled_advance
+    todo = Todo.find(params[:todo_id])
+    if todo.title == "draft"
+      render html: %(<p data-testid="refused">Every row needs a title</p>).html_safe,
+        layout: true, status: :unprocessable_content
+    else
+      query = { todo_id: todo.id, via: params[:step].to_s, seen: todo.title }.to_query
+      redirect_to "/await_settled/done?#{query}", status: :see_other
+    end
+  end
+
+  def await_settled_done
+    seen = params[:seen] || Todo.find(params[:todo_id]).title
+    render html: %(<p data-testid="done">#{ERB::Util.h(params[:via])}: #{ERB::Util.h(seen)}</p>).html_safe, layout: true
+  end
+
   private
 
   # Render a Phlex component as the layout's body. `render component, layout:`
