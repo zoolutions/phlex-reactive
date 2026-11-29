@@ -50,4 +50,4 @@ main_only:
     reason: the mcp gem's own class state (its annotations / input_schema DSL), set when the tool class loads; the MCP server is an optional stdio development tool that runs on the main Ractor
   # The gem's own state. The identity-token signer:
   - name: Phlex::Reactive.@verifier
-    reason: an ActiveSupport::MessageVerifier, which ActiveSupport cannot build or use outside the main Ractor (Messages::Codec's class attributes and Messages::Metadata::ENVELOPE_SERIALIZERS are not shareable), so signing stays on the main Ractor until ActiveSupport supports it
+    reason: an ActiveSupport::MessageVerifier, which ActiveSupport cannot build or use outside the main Ractor (Messages::Codec's class attributes and Messages::Metadata::ENVELOPE_SERIALIZERS are not shareable), so signing stays on the main Ractor until ActiveSupport supports it (ActiveSupport 8.1; on Rails main, Rails.application.ractorize! makes it shareable)

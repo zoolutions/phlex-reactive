@@ -238,12 +238,18 @@ module Views
             DocsUI::Prose() do
               ul do
                 li do
+                  strong { 'Ruby' }
+                  plain ' ≥ 3.4'
+                end
+                li do
                   strong { 'Rails' }
                   plain ' ≥ 7.1'
                 end
                 li do
-                  strong { 'Phlex 2' }
-                  plain ' via '
+                  strong { 'Phlex 2 or 3' }
+                  plain ' (Phlex 3 needs Rails ≥ 8.0; Bundler picks its beta only when asked: '
+                  code { 'gem "phlex-rails", "3.0.0.beta1"' }
+                  plain ') via '
                   code { 'phlex-rails' }
                   plain ', with an '
                   code { 'ApplicationComponent < Phlex::HTML' }

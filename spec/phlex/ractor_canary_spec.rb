@@ -52,15 +52,19 @@ module RactorCanary
     def view_template = div(**reactive_root) { @total.to_s }
   end
 
-  RENDER_PENDING = "Phlex 2.4.1 reads its non-shareable Phlex::ATTRIBUTE_CACHE constant on every element " \
-                   "with attributes; a per-Ractor cache is pending upstream (yippee-fun/phlex#1055)"
+  # Phlex 3 renders on any Ractor (yippee-fun/phlex#1067): a Ractor reads its
+  # own attribute cache. Phlex 2 reads the main Ractor's.
+  RENDER_PENDING = unless Phlex.respond_to?(:__attribute_cache__)
+                     "Phlex 2 reads its non-shareable Phlex::ATTRIBUTE_CACHE constant on every element with attributes; " \
+                       "Phlex 3 renders on any Ractor (yippee-fun/phlex#1067)"
+                   end
 
   SIGN_PENDING = "Phlex::Reactive.verifier is an ActiveSupport::MessageVerifier, which is not Ractor-shareable " \
                  "and which ActiveSupport cannot build or use outside the main Ractor either (Messages::Codec's " \
                  "class attributes and Messages::Metadata::ENVELOPE_SERIALIZERS are not shareable, ActiveSupport 8.1)"
 
-  # A reactive root renders its signed token: both of the above.
-  REACTIVE_RENDER_PENDING = "#{RENDER_PENDING}; and it signs its token: #{SIGN_PENDING}".freeze
+  # A reactive root signs its token as it renders: the verifier, and on Phlex 2 the render too.
+  REACTIVE_RENDER_PENDING = [RENDER_PENDING, "it signs its token: #{SIGN_PENDING}"].compact.join("; ").freeze
 end
 
 # Tier 3 of conformance-kit, on Ruby 4.0 (skipped below it with the kit's

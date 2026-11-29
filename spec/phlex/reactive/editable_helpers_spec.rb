@@ -107,8 +107,9 @@ RSpec.describe Phlex::Reactive::Component::Editable do
       end
     end
     html = component.new(card: 1).call
-    expect(html).to include('data-reactive-editable="single"')
-    expect(html).to match(/data-action="[^"]*input->reactive#dispatch/)
+    h3 = Nokogiri::HTML5.fragment(html).at_css("h3")
+    expect(h3["data-reactive-editable"]).to eq("single")
+    expect(h3["data-action"]).to include("input->reactive#dispatch")
   end
 
   it "carries its own trackDirty descriptor when reactive_dirty only: names it" do

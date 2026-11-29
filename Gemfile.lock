@@ -3,7 +3,7 @@ PATH
   specs:
     phlex-reactive (0.19.0)
       globalid (~> 1.0)
-      phlex-rails (>= 2.0, < 3)
+      phlex-rails (>= 2.0, < 4)
       railties (>= 7.1, < 9.0)
       turbo-rails (>= 1.5, < 3)
       zeitwerk (~> 2.6)
@@ -241,12 +241,14 @@ GEM
       connection_pool (~> 2.4)
       pg (~> 1.5)
       zeitwerk (~> 2.6)
-    phlex (2.4.1)
-      refract (~> 1.0)
+    phlex (3.0.0.beta1)
+      erb (>= 5.0.2)
+      rake (>= 13.0)
+      refract (~> 2.0.0)
       zeitwerk (~> 2.7)
-    phlex-rails (2.4.0)
-      phlex (~> 2.4.0)
-      railties (>= 7.1, < 9)
+    phlex-rails (3.0.0.beta1)
+      phlex (~> 3.0.0.beta1)
+      railties (>= 8.0, < 9)
       zeitwerk (~> 2.7)
     playwright-ruby-client (1.64.0)
       base64
@@ -308,8 +310,8 @@ GEM
       prism (>= 1.6.0)
       rbs (>= 4.0.0)
       tsort
-    refract (1.1.0)
-      prism
+    refract (2.0.0)
+      prism (>= 1.0)
       zeitwerk
     regexp_parser (2.13.1)
     reline (0.7.0)
@@ -420,6 +422,7 @@ DEPENDENCIES
   memory_profiler (~> 1.0)
   pg (~> 1.5)
   pgbus (>= 0.20.1)
+  phlex-rails (>= 3.0.0.beta1, < 4)
   phlex-reactive!
   playwright-ruby-client (~> 1.64.0)
   puma
@@ -520,8 +523,8 @@ CHECKSUMS
   pg (1.7.0-x86_64-linux) sha256=d0a24f448b3c874c8b2658d4efbbbefce7315c228ede84f6f6f42089d1d704b6
   pgbus (0.20.1) sha256=c15a808f26138cb27873417e469d27dcd1dd763d514a6b960cac14a2c8a07169
   pgmq-ruby (0.7.1) sha256=d5057dd16fb2bc2668978a942809749b4a27092ff92c904fc96ebab5ebc418f5
-  phlex (2.4.1) sha256=e596717fbfe38b5271840266758779ebe75092e02629f0c170287e6290a70b12
-  phlex-rails (2.4.0) sha256=2bcddbd488681acb25753bab1887d3ac150e644244ff8ba307f2171a4d0195f5
+  phlex (3.0.0.beta1) sha256=995ca698b602252cb29596bdfa2ad292165ee602e223e8506e64839534e94e26
+  phlex-rails (3.0.0.beta1) sha256=70f565a1019fa22d2d4a276fba17d88dffdc7290b53cd2d056c8a71f8a6e601a
   phlex-reactive (0.19.0)
   playwright-ruby-client (1.64.0) sha256=a30df6435a26a09dccb664260e1aaed49de2c2d97a67c7ee7b03ab84755af755
   pp (0.6.4) sha256=dfcb0fce700c41456265922884f9fe195d7fbb0674a3578e6c0f69588e82b570
@@ -548,7 +551,7 @@ CHECKSUMS
   rake (13.4.2) sha256=cb825b2bd5f1f8e91ca37bddb4b9aaf345551b4731da62949be002fa89283701
   rbs (4.2.0) sha256=51f7b886dcc05bc09e10b901daa6a81829f6adc03101d6ca9ea4aac6103e0674
   rdoc (8.1.0) sha256=befc37880a5cfd36dcb176c748b5fd5ee39dd3536a75e81824e4972ce230f60a
-  refract (1.1.0) sha256=ee3b9627e39f7692831101e2fedd73e0d09a592ff5d5c05f171d14211fc7a9c7
+  refract (2.0.0) sha256=8832f6ba234a77f5a4bbd3777aa99803897a9d8712595f82b0c18db2494d8c3f
   regexp_parser (2.13.1) sha256=5aedb6b7c35688f51e86eef17a15374dfd287c83f4ca644b2c5f3ec50a33b44b
   reline (0.7.0) sha256=5b012d8e55dbf9d450f12bde2cf7d15ff546ae80b3f8f3b30e570d431815583d
   rspec (3.13.2) sha256=206284a08ad798e61f86d7ca3e376718d52c0bc944626b2349266f239f820587

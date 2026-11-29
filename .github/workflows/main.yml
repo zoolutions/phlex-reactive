@@ -51,6 +51,30 @@ jobs:
       - name: Unit + request + generator specs
         run: bundle exec rspec spec/phlex spec/requests spec/generators
 
+  phlex2:
+    runs-on: ubuntu-26.04
+    name: Ruby 4.0 / Phlex 2
+    # The Gemfile tracks Phlex 3; the gemspec still takes phlex-rails 2. The
+    # bundle starts from the gem's lockfile, so only Phlex differs. Installed
+    # without bundler-cache, which would freeze that lockfile.
+    env:
+      BUNDLE_GEMFILE: ${{ github.workspace }}/gemfiles/phlex2.gemfile
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0"
+      - name: Install the Phlex 2 bundle
+        run: |
+          cp Gemfile.lock gemfiles/phlex2.gemfile.lock
+          bundle install --jobs 4
+          grep -E "^    (phlex|phlex-rails|refract) " gemfiles/phlex2.gemfile.lock
+      - name: Unit + request + generator specs
+        run: bundle exec rspec spec/phlex spec/requests spec/generators
+
   bench:
     runs-on: ubuntu-26.04
     name: Benchmarks (report only)

@@ -9,12 +9,18 @@ module Phlex
       # every component class was loaded, instrumented and warmed at boot,
       # which needs eager loading.
       #
-      # Advisory only (never ✗): no app has to run Ractors, and Rails, the
-      # ActiveSupport::MessageVerifier behind Phlex::Reactive.verifier, and
-      # Phlex rendering still block it upstream. Never loads a server.
+      # Advisory only (never ✗): no app has to run Ractors, and Rails and the
+      # ActiveSupport::MessageVerifier behind Phlex::Reactive.verifier still
+      # block it upstream, as does rendering on Phlex 2 (Phlex 3 renders on
+      # any Ractor). Never loads a server.
       module RactorReadiness
-        UPSTREAM = "Ractor mode still waits on Rails, on ActiveSupport (the verifier is an " \
-                   "ActiveSupport::MessageVerifier) and on Phlex rendering (yippee-fun/phlex#1055)"
+        UPSTREAM = if Phlex.respond_to?(:__attribute_cache__)
+                     "Ractor mode still waits on Rails and on ActiveSupport (the verifier is an " \
+                       "ActiveSupport::MessageVerifier)"
+                   else
+                     "Ractor mode still waits on Rails, on ActiveSupport (the verifier is an " \
+                       "ActiveSupport::MessageVerifier) and on Phlex 2 rendering (Phlex 3 renders on any Ractor)"
+                   end
 
         SHARE_FIX = "Make each value Ractor-shareable: a callable as a capture-free lambda in a module or " \
                     "class body (Phlex::Reactive.finalize! shares it), any other object deep-frozen with " \
@@ -28,7 +34,7 @@ module Phlex
         module ClassMethods
           # Setting => the class of its value, for every configuration reader
           # (Phlex::Reactive::CONFIG_READERS) whose value is not
-          # Ractor-shareable. The verifier is left out: it is never shareable.
+          # Ractor-shareable. The verifier is left out: finalize! never shares it.
           def unshareable_settings
             Phlex::Reactive::CONFIG_READERS.each_with_object({}) do |reader, out|
               value = Phlex::Reactive.public_send(reader)

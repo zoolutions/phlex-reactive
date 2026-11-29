@@ -61,7 +61,7 @@ Gem::Specification.new do |spec|
   spec.require_paths = ["lib"]
 
   spec.add_dependency "globalid", "~> 1.0"
-  spec.add_dependency "phlex-rails", ">= 2.0", "< 3"
+  spec.add_dependency "phlex-rails", ">= 2.0", "< 4"
   spec.add_dependency "railties", ">= 7.1", "< 9.0"
   spec.add_dependency "turbo-rails", ">= 1.5", "< 3"
   spec.add_dependency "zeitwerk", "~> 2.6"
