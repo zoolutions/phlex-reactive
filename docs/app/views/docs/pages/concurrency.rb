@@ -89,9 +89,10 @@ module Views
               - **Nothing you configure makes boot raise.** A logger, an APM object
                 or a lambda that closes over app state is kept as it is and works on
                 the main Ractor only.
-              - **The verifier is never shared.** It is an
-                `ActiveSupport::MessageVerifier`, which ActiveSupport cannot build or
-                use outside the main Ractor yet.
+              - **finalize! never shares the verifier.** It is an
+                `ActiveSupport::MessageVerifier`, which ActiveSupport 8.1 cannot build
+                or use outside the main Ractor. On Rails main,
+                `Rails.application.ractorize!` makes it shareable.
               - **Give the renderer by name** to have it follow a code reload in
                 development; a class keeps rendering the class object it was given.
 

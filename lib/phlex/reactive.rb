@@ -570,9 +570,10 @@ module Phlex
       end
 
       # Built on first use (it needs Rails.application); finalize! builds it at
-      # boot. An ActiveSupport::MessageVerifier is never Ractor-shareable, and
-      # ActiveSupport cannot build or use one outside the main Ractor, so
-      # signing stays on the main Ractor (an ActiveSupport limit).
+      # boot but never shares it. It is an ActiveSupport::MessageVerifier, which
+      # ActiveSupport 8.1 cannot build or use outside the main Ractor, so there
+      # signing stays on the main Ractor. On Rails main,
+      # Rails.application.ractorize! makes it shareable.
       def verifier
         setting(:@verifier) || set_setting(:@verifier, default_verifier)
       end

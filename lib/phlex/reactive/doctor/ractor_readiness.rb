@@ -34,7 +34,7 @@ module Phlex
         module ClassMethods
           # Setting => the class of its value, for every configuration reader
           # (Phlex::Reactive::CONFIG_READERS) whose value is not
-          # Ractor-shareable. The verifier is left out: it is never shareable.
+          # Ractor-shareable. The verifier is left out: finalize! never shares it.
           def unshareable_settings
             Phlex::Reactive::CONFIG_READERS.each_with_object({}) do |reader, out|
               value = Phlex::Reactive.public_send(reader)

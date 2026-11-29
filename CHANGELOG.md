@@ -19,9 +19,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   that carries a token (state or actions) still renders on the main Ractor
   only: it signs the token through `ActiveSupport::MessageVerifier`, which
   ActiveSupport 8.1 cannot use there. On Rails main, `Rails.application.ractorize!`
-  makes the verifier shareable: the ractorize lane's bundle, with the unreleased
-  fixes it waits on, served `/counter` and a reactive action from a non-main
-  Ractor (#484). `phlex_reactive:doctor` no longer lists Phlex rendering as a
+  makes the verifier shareable: with the unreleased fixes it waits on, the
+  ractorize lane's bundle served `/counter` (a signed reactive root) from a
+  non-main Ractor (#484). The lane sends no action request, and the action
+  endpoint stays main-Ractor only until Rails supports it (rails/rails#60049,
+  #60050, #60051). `phlex_reactive:doctor` no longer lists Phlex rendering as a
   Ractor blocker on Phlex 3.
 
 ### Changed
