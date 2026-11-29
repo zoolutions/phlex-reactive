@@ -21,9 +21,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   ActiveSupport 8.1 cannot use there. On Rails main, `Rails.application.ractorize!`
   makes the verifier shareable: with the unreleased fixes it waits on, the
   ractorize lane's bundle served `/counter` (a signed reactive root) from a
-  non-main Ractor (#484). The lane sends no action request, and the action
-  endpoint stays main-Ractor only until Rails supports it (rails/rails#60049,
-  #60050, #60051). `phlex_reactive:doctor` no longer lists Phlex rendering as a
+  non-main Ractor. The lane sends no action request, and the action endpoint
+  stays main-Ractor only until Rails supports it (rails/rails#60049,
+  rails/rails#60050, rails/rails#60051). `phlex_reactive:doctor` no longer lists Phlex rendering as a
   Ractor blocker on Phlex 3.
 
 ### Changed
