@@ -396,7 +396,7 @@ module Views
               |---|---|
               | `Cache-Control` | `max-age=<n>, private` — never `public`. `<n>` is the declared `max_age`, capped by `Phlex::Reactive.fragment_cache_max_age_limit` (1 hour). |
               | `ETag` | derived from the rendered body **alone**, so a stale copy revalidates with a `304` |
-              | `Vary` | `Cookie` — unless `reactive_cache_viewer` returns a non-blank value (below) |
+              | `Vary` | `Cookie`, added once to whatever the app already varies on (an app `Vary: *` is left as it is) — unless `reactive_cache_viewer` returns a non-blank value (below) |
 
               **What the shell costs, and when deferring pays off.** The shell stays
               in the page in place of the fragment, so deferring makes the page

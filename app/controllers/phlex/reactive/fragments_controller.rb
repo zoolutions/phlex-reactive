@@ -288,9 +288,13 @@ module Phlex
 
       # Add Cookie to whatever the base controller or a middleware already
       # varies on — replacing it could let the browser reuse the wrong variant.
+      # Field names are case-insensitive (a `cookie` already covers it), and
+      # `Vary: *` already varies on everything, so either is left as it is.
       def vary_on_cookie
         fields = response.headers["Vary"].to_s.split(",").map(&:strip).reject(&:empty?)
-        response.headers["Vary"] = (fields | ["Cookie"]).join(", ")
+        return if fields.any? { it == "*" || it.casecmp?("Cookie") }
+
+        response.headers["Vary"] = (fields << "Cookie").join(", ")
       end
 
       def render_uncacheable(stream, component_class)
