@@ -387,7 +387,8 @@ module Views
                 a root around it), the replay follows it only to its one exact
                 stand-in: same tag, still marked, same `action`/`method` or `href`,
                 by its id or under its nearest ancestor with an id; the button by its
-                `name`, `value`, `formaction` and `formmethod`. Not certain: no replay.
+                `name`, `value`, `formaction` and `formmethod`. Not certain: no replay
+                (so held forms repeated per row with one `action` each need an id).
               - No replay either after a failure in that wait (the failing root keeps
                 its `data-reactive-error`; the next click is judged afresh), a page
                 change (a Turbo visit or render), a newer held click, or a wait past

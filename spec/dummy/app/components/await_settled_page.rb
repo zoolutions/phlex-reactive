@@ -8,10 +8,11 @@ class AwaitSettledPage < ApplicationComponent
 
   # inside: renders the row inside the held form, where Enter in the
   # debounced field submits it (no blur).
-  def initialize(todo:, inside: false, same_root: false)
+  def initialize(todo:, inside: false, same_root: false, morph: false)
     @todo = todo
     @inside = inside
     @same_root = same_root
+    @morph = morph
   end
 
   # Wrapped in an id'd box, as an app's <main id> is: a held form is found
@@ -23,7 +24,7 @@ class AwaitSettledPage < ApplicationComponent
   private
 
   def page_content
-    render AwaitRowComponent.new(todo: @todo, same_root: @same_root) unless @inside
+    render AwaitRowComponent.new(todo: @todo, same_root: @same_root || @morph, morph: @morph) unless @inside
     render AwaitStepComponent.new(todo: @todo)
 
     form(action: "/await_settled/advance", method: "post", **reactive_await_settled(data: { testid: "held-form" })) do

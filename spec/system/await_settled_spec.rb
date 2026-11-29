@@ -12,8 +12,8 @@ RSpec.describe "A click that waits for pending debounced saves (issue #475)", ty
 
   def hits = DemosController::AWAIT_SETTLED_HITS.to_a
 
-  def open_page(inside: false, same_root: false)
-    query = { inside:, same_root: }.select { |_, on| on }.transform_values { 1 }.to_query
+  def open_page(inside: false, same_root: false, morph: false)
+    query = { inside:, same_root:, morph: }.select { |_, on| on }.transform_values { 1 }.to_query
     visit("/await_settled?#{query}")
     page.find("#await-row[data-reactive-connected]")
     page.find("#await-step[data-reactive-connected]")
@@ -51,6 +51,15 @@ RSpec.describe "A click that waits for pending debounced saves (issue #475)", ty
     find("[data-testid='row-continue']").click
 
     expect(page).to have_css("[data-testid='done']", text: "in-root: Hello")
+  end
+
+  it "replays the held form, not the decoy a morph reply put before it" do
+    open_page(morph: true)
+    type_title("Hello")
+    find("[data-testid='row-continue']").click
+
+    expect(page).to have_css("[data-testid='done']", text: "in-root: Hello")
+    expect(hits).to eq(["in-root"])
   end
 
   it "sends an await_settled trigger on the root the save's plain replace re-rendered" do

@@ -1244,11 +1244,13 @@ const awaitsSettled = (el) => el?.hasAttribute?.(AWAIT_SETTLED_ATTR) === true &&
 // decides — by its id, or under its nearest ancestor with an id. None, or
 // more than one: null.
 function relocator(el, same) {
-  const anchor = el.id ? null : el.parentElement?.closest?.("[id]")
+  // getAttribute: a form's .id is its control named "id", when it has one.
+  const id = el.getAttribute("id")
+  const anchor = id ? null : el.parentElement?.closest?.("[id]")
   return () => {
-    const found = el.id
-      ? [document.getElementById(el.id)]
-      : Array.from((anchor && document.getElementById(anchor.id)?.querySelectorAll(el.tagName)) ?? [])
+    const found = id
+      ? [document.getElementById(id)]
+      : Array.from((anchor && document.getElementById(anchor.getAttribute("id"))?.querySelectorAll(el.tagName)) ?? [])
     const matches = found.filter((candidate) => candidate?.tagName === el.tagName && same(candidate))
     return matches.length === 1 ? matches[0] : null
   }
@@ -1260,9 +1262,8 @@ function relocator(el, same) {
 const submitterKey = (button) =>
   [button.tagName, button.type, button.name, button.value, button.getAttribute("formaction"), button.getAttribute("formmethod")].join("\u0000")
 
-function pressedIn(form, submitter) {
-  if (submitter.isConnected && submitter.form === form) return submitter
-  const key = submitterKey(submitter)
+function pressedIn(form, submitter, key) {
+  if (submitter.isConnected && submitter.form === form && submitterKey(submitter) === key) return submitter
   const matches = Array.from(form.elements).filter((control) => submitterKey(control) === key)
   return matches.length === 1 ? matches[0] : null
 }
@@ -1287,7 +1288,9 @@ function holdUntilSettled(event, el, same, replay) {
   const relocate = relocator(el, same)
   afterPageSettled(requestTimeoutMs(), (go) => {
     el.removeAttribute(AWAITING_ATTR)
-    const current = el.isConnected ? el : relocate()
+    // A morph may have kept the node but made it another element (Idiomorph
+    // pairs same-tag siblings without ids): the same identity check for it.
+    const current = el.isConnected && same(el) ? el : relocate()
     if (!go || hold !== latestHold || !current) return
     replaying.add(current)
     try {
@@ -1305,12 +1308,15 @@ function onAwaitSubmit(event) {
   const submitter = event.submitter ?? null
   const marked = awaitsSettled(form)
   if (!marked && !awaitsSettled(submitter)) return
+  // What the user acted on, as it is now — a reply may change the nodes.
   const target = (el) => [el.getAttribute("action"), el.getAttribute("method")].join("\u0000")
+  const want = target(form)
+  const pressed = submitter && submitterKey(submitter)
   const same = (candidate) =>
-    target(candidate) === target(form) && (marked ? awaitsSettled(candidate) : awaitsSettled(pressedIn(candidate, submitter)))
+    target(candidate) === want && (marked ? awaitsSettled(candidate) : awaitsSettled(pressedIn(candidate, submitter, pressed)))
   holdUntilSettled(event, form, same, (current) => {
     if (!submitter) return current.requestSubmit()
-    const button = pressedIn(current, submitter)
+    const button = pressedIn(current, submitter, pressed)
     if (button) current.requestSubmit(button)
   })
 }
@@ -1322,7 +1328,8 @@ function onAwaitClick(event) {
   if (!link || !awaitsSettled(link) || link.hasAttribute("download")) return
   const target = link.getAttribute("target")
   if (target && target !== "_self") return
-  const same = (candidate) => candidate.getAttribute("href") === link.getAttribute("href") && awaitsSettled(candidate)
+  const href = link.getAttribute("href")
+  const same = (candidate) => candidate.getAttribute("href") === href && awaitsSettled(candidate)
   holdUntilSettled(event, link, same, (current) => current.click())
 }
 
@@ -4341,7 +4348,8 @@ export default class extends Controller {
   // data-reactive-awaiting while it waits.
   #afterSettled(action, params, target, run) {
     const id = this.element.id
-    const key = `${id}\u0000${action}\u0000${params}`
+    // Stimulus hands params over parsed: key on their JSON.
+    const key = `${id}\u0000${action}\u0000${typeof params === "string" ? params : JSON.stringify(params)}`
     if (awaitingTriggers.has(key)) return
     const mark = target?.nodeType === 1 ? target : null
     const waiting = afterPageSettled(this.#timeoutMs(), (go) => {

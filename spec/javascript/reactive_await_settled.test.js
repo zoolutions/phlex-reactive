@@ -542,6 +542,70 @@ test("a reply that puts another link before the held one: the replay clicks the 
   expect(replays).toEqual([{ href: "/next" }])
 })
 
+// A morph reply that keeps the held node but makes it another element, as
+// Idiomorph does when it pairs same-tag siblings without ids: the old nodes
+// are rewritten in place and the real stand-in is a fresh node after them.
+test("a morph that turns the held form's node into another form: the replay goes to the held one", async () => {
+  const controller = mount("r", `<input id="f" name="title">${HELD}`)
+  const replays = []
+  const old = document.querySelector("form")
+  const record = (next) => (next.requestSubmit = (submitter) => replays.push({ action: next.getAttribute("action"), value: submitter?.value ?? null }))
+  respond = () => {
+    old.setAttribute("action", "/rows/2/delete")
+    old.removeAttribute("data-reactive-await-settled")
+    const holder = document.createElement("div")
+    holder.innerHTML = HELD
+    const fresh = holder.firstElementChild
+    old.after(fresh)
+    record(old)
+    record(fresh)
+    return ok()
+  }
+  type(controller, document.getElementById("f"), 5000)
+  submit(old, old.querySelectorAll("button")[1])
+  await controller.queue
+  await tick(5)
+  expect(replays).toEqual([{ action: "/advance", value: "next" }])
+})
+
+test("a morph that rewrites the pressed button's value: the replay presses the one the user pressed", async () => {
+  const controller = mount("r", `<input id="f" name="title">${HELD}`)
+  const replays = []
+  const old = document.querySelector("form")
+  old.requestSubmit = (submitter) => replays.push(submitter?.value ?? null)
+  const [back, next] = old.querySelectorAll("button")
+  respond = () => {
+    // The nodes swap roles: the node pressed as "next" now says "back".
+    next.value = "back"
+    back.value = "next"
+    return ok()
+  }
+  type(controller, document.getElementById("f"), 5000)
+  submit(old, next)
+  await controller.queue
+  await tick(5)
+  expect(replays).toEqual(["next"])
+  expect(replays).toHaveLength(1)
+})
+
+test("a morph that turns the held link's node into another link: the held one is clicked, or none", async () => {
+  const held = '<a href="/next" data-reactive-await-settled>Next</a>'
+  const controller = mount("r", `<input id="f" name="title">${held}`)
+  const clicked = []
+  const old = document.querySelector("a")
+  respond = () => {
+    old.setAttribute("href", "/logout")
+    old.removeAttribute("data-reactive-await-settled")
+    old.click = () => clicked.push("/logout")
+    return ok()
+  }
+  type(controller, document.getElementById("f"), 5000)
+  click(old)
+  await controller.queue
+  await tick(5)
+  expect(clicked).toEqual([])
+})
+
 test("a Turbo visit during the hold drops it: nothing is replayed on the next page", async () => {
   const controller = mount()
   const { el, replays } = form()
@@ -816,6 +880,21 @@ test("a second click on a waiting await_settled trigger is swallowed", async () 
   await tick(5)
   await step.queue
   expect(sent).toEqual(["save", "advance"])
+})
+
+test("two await_settled triggers with the same action and different (parsed) params wait apart", async () => {
+  const row = mount("row", '<input id="f">')
+  const step = mount("step", '<button id="one">1</button><button id="two">2</button>')
+  type(row, document.getElementById("f"), 5000)
+  for (const [id, n] of [["one", 1], ["two", 2]]) {
+    const button = document.getElementById(id)
+    // Stimulus typecasts data-reactive-params-param: an object, not the JSON.
+    step.dispatch({ target: button, currentTarget: button, params: { action: "advance", params: { step: n }, awaitSettled: true }, preventDefault() {} })
+  }
+  await row.queue
+  await tick(5)
+  await step.queue
+  expect(sent).toEqual(["save", "advance", "advance"])
 })
 
 test("an await_settled trigger with nothing pending goes out at once", async () => {

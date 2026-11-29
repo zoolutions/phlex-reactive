@@ -872,7 +872,8 @@ class DemosController < ActionController::Base
 
   def await_settled
     todo = Todo.create!(title: "draft")
-    render_component AwaitSettledPage.new(todo:, inside: params[:inside].present?, same_root: params[:same_root].present?)
+    flags = %i[inside same_root morph].index_with { params[it].present? }
+    render_component AwaitSettledPage.new(todo:, **flags)
   end
 
   def await_settled_advance

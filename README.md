@@ -1036,7 +1036,9 @@ re-rendered the form or link (a plain replace of a root around it), the replay
 follows it only to its one exact stand-in: same tag, still marked, same target
 (a form's `action` and `method`, a link's `href`), found by its id or under its
 nearest ancestor with an id; the button is found again by its `name`, `value`,
-`formaction` and `formmethod`. When that is not certain, nothing is replayed.
+`formaction` and `formmethod`. When that is not certain, nothing is replayed —
+so held forms repeated under one ancestor (one per row, same `action`) each
+need their own id.
 The held element carries `data-reactive-awaiting`; a second click meanwhile is
 swallowed, and a click on another held element (or the re-rendered twin)
 supersedes the first. Nothing is replayed either when a request failed in that
