@@ -1209,56 +1209,86 @@ function requestTimeoutMs() {
 // hears it — every pending debounce is flushed, and once the page has settled
 // the action is replayed: form.requestSubmit(submitter), which keeps the
 // submitter's name/value/formaction and goes through Turbo as the original
-// would have, or link.click(). It is not replayed when a request failed in
-// that wait (the failing roots keep their error markers; the next click is
-// judged afresh), nor when the wait outlasts twice the request timeout (each
-// request is bounded by that timeout, so a save still in flight then is
-// stuck: the hold is released, and a later click waits again). A reply that
-// replaced the element (a plain replace of the root around it) is followed:
-// the replay goes to the element now at its place — the same id, or the same
-// position under its nearest ancestor with an id. With nothing pending the
-// event is left alone. The held element carries data-reactive-awaiting, and a
-// repeat submit or click while it does is swallowed. A link click that opens
-// elsewhere (a modifier key, another button, target, download) is never held,
-// and Turbo never prefetches a marked link: a prefetch reads the next page on
-// hover, before the saves land, and the replayed click would show that stale
-// copy. Window capture listeners: a form in a plain view, outside any
-// reactive root, works the same.
+// would have, or link.click(). It is NOT replayed when:
+//   * a request failed in that wait (the failing roots keep their error
+//     markers; the next click is judged afresh);
+//   * the wait outlasts twice the request timeout (each request is bounded by
+//     that timeout, so one still in flight then is stuck): the hold is
+//     released, and a later click waits again;
+//   * the page changed meanwhile (a Turbo visit started or a page rendered);
+//   * a newer hold started meanwhile (the latest click wins);
+//   * the element, or the button the user pressed, cannot be found again for
+//     certain after a reply re-rendered it. A re-rendered element is followed
+//     only to its one exact stand-in — same tag, still marked, same target (a
+//     form's action and method, a link's href), by its id or under its
+//     nearest ancestor with an id — and the submitter only to the one button
+//     with the same name, value, formaction and formmethod.
+// With nothing pending the event is left alone. The held element carries
+// data-reactive-awaiting, and a repeat submit or click while it does is
+// swallowed. A link click that opens elsewhere (a modifier key, another
+// button, target, download) is never held, and Turbo never prefetches a
+// marked link: a prefetch reads the next page on hover, before the saves
+// land, and the replayed click would show that stale copy. Window capture
+// listeners: a form in a plain view, outside any reactive root, works the same.
 const AWAIT_SETTLED_ATTR = "data-reactive-await-settled"
 const AWAITING_ATTR = "data-reactive-awaiting"
 
 const replaying = new WeakSet()
 let awaitSettledListeners = null
+let pageGeneration = 0
+let latestHold = 0
 
 const awaitsSettled = (el) => el?.hasAttribute?.(AWAIT_SETTLED_ATTR) === true && el.getAttribute(AWAIT_SETTLED_ATTR) !== "false"
 
-// How to find `el` again once a reply re-rendered it: by its id, else by its
-// position among its tag under the nearest ancestor with an id.
-function relocator(el) {
-  if (el.id) return () => document.getElementById(el.id)
-  const anchor = el.parentElement?.closest?.("[id]")
-  if (!anchor) return () => null
-  const index = Array.from(anchor.querySelectorAll(el.tagName)).indexOf(el)
-  return () => document.getElementById(anchor.id)?.querySelectorAll(el.tagName)[index] ?? null
+// The one element that stands for `el` once a reply re-rendered it — `same`
+// decides — by its id, or under its nearest ancestor with an id. None, or
+// more than one: null.
+function relocator(el, same) {
+  const anchor = el.id ? null : el.parentElement?.closest?.("[id]")
+  return () => {
+    const found = el.id
+      ? [document.getElementById(el.id)]
+      : Array.from((anchor && document.getElementById(anchor.id)?.querySelectorAll(el.tagName)) ?? [])
+    const matches = found.filter((candidate) => candidate?.tagName === el.tagName && same(candidate))
+    return matches.length === 1 ? matches[0] : null
+  }
+}
+
+// The button the user pressed, in `form`: itself, or the one control with
+// the same name, value, formaction and formmethod (null when there is not
+// exactly one).
+const submitterKey = (button) =>
+  [button.tagName, button.type, button.name, button.value, button.getAttribute("formaction"), button.getAttribute("formmethod")].join("\u0000")
+
+function pressedIn(form, submitter) {
+  if (submitter.isConnected && submitter.form === form) return submitter
+  const key = submitterKey(submitter)
+  const matches = Array.from(form.elements).filter((control) => submitterKey(control) === key)
+  return matches.length === 1 ? matches[0] : null
 }
 
 // Wait for the page to settle (flushing every pending debounce first), then
-// hand run() the settle's outcome: true when the held action may go out.
+// hand run() whether the held action may still go out: nothing failed, the
+// wait did not give up, and this is still the page it started on.
 function afterPageSettled(timeout, run) {
+  const page = pageGeneration
   flushReactiveDebounces()
-  return reactiveSettled({ timeout: timeout * 2 }).then(({ errors, timedOut }) => run(!timedOut && errors.length === 0))
+  return reactiveSettled({ timeout: timeout * 2 }).then(({ errors, timedOut }) =>
+    run(!timedOut && errors.length === 0 && page === pageGeneration),
+  )
 }
 
-function holdUntilSettled(event, el, replay) {
+function holdUntilSettled(event, el, same, replay) {
   if (replaying.has(el) || settledNow()) return
   event.preventDefault()
   event.stopImmediatePropagation()
   if (el.hasAttribute(AWAITING_ATTR)) return
-  const relocate = relocator(el)
+  const hold = ++latestHold
+  const relocate = relocator(el, same)
   afterPageSettled(requestTimeoutMs(), (go) => {
     el.removeAttribute(AWAITING_ATTR)
     const current = el.isConnected ? el : relocate()
-    if (!go || !current?.isConnected || current.tagName !== el.tagName) return
+    if (!go || hold !== latestHold || !current) return
     replaying.add(current)
     try {
       replay(current)
@@ -1273,14 +1303,15 @@ function onAwaitSubmit(event) {
   const form = event.target
   if (form?.tagName !== "FORM") return
   const submitter = event.submitter ?? null
-  if (!awaitsSettled(form) && !awaitsSettled(submitter)) return
-  const at = submitter ? Array.from(form.elements).indexOf(submitter) : -1
-  holdUntilSettled(event, form, (current) => {
-    // The submitter, or the control at its place in a re-rendered form.
-    let button = submitter?.form === current ? submitter : current.elements[at]
-    if (!submitter || button?.tagName !== submitter.tagName || button.name !== submitter.name) button = null
+  const marked = awaitsSettled(form)
+  if (!marked && !awaitsSettled(submitter)) return
+  const target = (el) => [el.getAttribute("action"), el.getAttribute("method")].join("\u0000")
+  const same = (candidate) =>
+    target(candidate) === target(form) && (marked ? awaitsSettled(candidate) : awaitsSettled(pressedIn(candidate, submitter)))
+  holdUntilSettled(event, form, same, (current) => {
+    if (!submitter) return current.requestSubmit()
+    const button = pressedIn(current, submitter)
     if (button) current.requestSubmit(button)
-    else current.requestSubmit()
   })
 }
 
@@ -1291,16 +1322,21 @@ function onAwaitClick(event) {
   if (!link || !awaitsSettled(link) || link.hasAttribute("download")) return
   const target = link.getAttribute("target")
   if (target && target !== "_self") return
-  holdUntilSettled(event, link, (current) => current.click())
+  const same = (candidate) => candidate.getAttribute("href") === link.getAttribute("href") && awaitsSettled(candidate)
+  holdUntilSettled(event, link, same, (current) => current.click())
 }
 
 export function registerReactiveAwaitSettled() {
   if (awaitSettledListeners) return
   if (typeof window === "undefined" || typeof window.addEventListener !== "function") return
+  const pageChanged = () => pageGeneration++
   awaitSettledListeners = {
     submit: onAwaitSubmit,
     click: onAwaitClick,
     "turbo:before-prefetch": (event) => awaitsSettled(event.target) && event.preventDefault(),
+    // A held click belongs to the page it was made on.
+    "turbo:visit": pageChanged,
+    "turbo:before-render": pageChanged,
   }
   for (const [name, fn] of Object.entries(awaitSettledListeners)) window.addEventListener(name, fn, true)
 }
@@ -2569,8 +2605,8 @@ function serverRoot(from, selector, stop) {
 // connected yet (a dormant root being woken) waits here until it does.
 const rootControllers = new WeakMap()
 // The on(..., await_settled: true) triggers waiting for the page to settle
-// (issue #475), so a repeat click while one waits is swallowed: the trigger
-// element, or root id + action for a window-bound one. Emptied as each wait ends.
+// (issue #475), by root id + action + params, so a repeat click while one
+// waits is swallowed. Emptied as each wait ends.
 const awaitingTriggers = new Set()
 const heldForwards = new WeakMap()
 
@@ -4273,7 +4309,7 @@ export default class extends Controller {
     // A repeat click while it waits is swallowed. (Ruby refuses it with
     // debounce:/throttle:.)
     if (awaitSettled && !settledNow()) {
-      return this.#afterSettled(action, target, (controller) => controller.#enqueue(action, params, optimistic, target, busy))
+      return this.#afterSettled(action, params, target, (controller) => controller.#enqueue(action, params, optimistic, target, busy))
     }
 
     // Debounced trigger (e.g. on(:update, event: "input", debounce: 300)):
@@ -4299,20 +4335,23 @@ export default class extends Controller {
   // on(..., await_settled: true) (issue #475): the page-settled wait of a
   // held form, for an action. A reply that replaced this root (a plain
   // replace) hands the action to the controller now on the same id, which
-  // reads its own fresh token and fields. The trigger carries
-  // data-reactive-awaiting while it waits; a repeat click is swallowed.
-  #afterSettled(action, target, run) {
-    const key = target?.nodeType === 1 ? target : `${this.element.id}\u0000${action}`
-    if (awaitingTriggers.has(key)) return
+  // reads its own fresh token and fields — on the same page only. One wait
+  // per root id + action + params, so a repeat click (on the trigger, or on
+  // its re-rendered twin) is swallowed; the trigger carries
+  // data-reactive-awaiting while it waits.
+  #afterSettled(action, params, target, run) {
     const id = this.element.id
+    const key = `${id}\u0000${action}\u0000${params}`
+    if (awaitingTriggers.has(key)) return
+    const mark = target?.nodeType === 1 ? target : null
     const waiting = afterPageSettled(this.#timeoutMs(), (go) => {
       awaitingTriggers.delete(key)
-      key.removeAttribute?.(AWAITING_ATTR)
+      mark?.removeAttribute(AWAITING_ATTR)
       const controller = this.element.isConnected ? this : id && rootControllers.get(document.getElementById(id))
       if (go && controller) return run(controller)
     })
     awaitingTriggers.add(key)
-    key.setAttribute?.(AWAITING_ATTR, "")
+    mark?.setAttribute(AWAITING_ATTR, "")
     return waiting
   }
 

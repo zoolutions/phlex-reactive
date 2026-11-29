@@ -384,14 +384,16 @@ module Views
                 replayed with `requestSubmit(submitter)` (its `name`/`value` and
                 Turbo's handling kept) or the link is clicked again.
               - When the save's reply re-rendered the form or link (a plain replace of
-                a root around it), the replay goes to the one now in its place: the
-                same id, or the same position under its nearest ancestor with an id.
-              - A failure in that wait means no replay; the failing root keeps its
-                `data-reactive-error`, and the next click is judged afresh. With
-                nothing pending, the click is untouched.
+                a root around it), the replay follows it only to its one exact
+                stand-in: same tag, still marked, same `action`/`method` or `href`,
+                by its id or under its nearest ancestor with an id; the button by its
+                `name`, `value`, `formaction` and `formmethod`. Not certain: no replay.
+              - No replay either after a failure in that wait (the failing root keeps
+                its `data-reactive-error`; the next click is judged afresh), a page
+                change (a Turbo visit or render), a newer held click, or a wait past
+                twice the request timeout. With nothing pending, the click is untouched.
               - The held element carries `data-reactive-awaiting`, and a second click
-                meanwhile is swallowed. A wait past twice the request timeout is
-                released without a replay.
+                meanwhile is swallowed.
               - A modified or middle click, or a link with `target`/`download`, is
                 never held; Turbo never prefetches a marked link.
               - `await_settled:` is refused with `debounce:`/`throttle:`.

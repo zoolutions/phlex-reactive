@@ -14,7 +14,15 @@ class AwaitSettledPage < ApplicationComponent
     @same_root = same_root
   end
 
+  # Wrapped in an id'd box, as an app's <main id> is: a held form is found
+  # again under it, so a visit to the same page must not replay into it.
   def view_template
+    div(id: "await-page") { page_content }
+  end
+
+  private
+
+  def page_content
     render AwaitRowComponent.new(todo: @todo, same_root: @same_root) unless @inside
     render AwaitStepComponent.new(todo: @todo)
 

@@ -1033,20 +1033,25 @@ page at once, waits until the last reply is applied, then replays it —
 `form.requestSubmit(submitter)`, so the submitter's `name`/`value`/`formaction`
 and Turbo's handling are kept, or the link's click. If the save's reply
 re-rendered the form or link (a plain replace of a root around it), the replay
-goes to the one now in its place: the same id, or the same position under its
-nearest ancestor with an id. The held element carries `data-reactive-awaiting`;
-a second click meanwhile is swallowed. If a request failed in that wait, the
-click is not replayed and the failing root keeps its `data-reactive-error`; the
-next click is judged afresh (the server stays the gate). With nothing pending,
-the click goes out untouched. A wait longer than twice the request timeout
-(`<meta name="phlex-reactive-timeout">`) means a request is stuck: the hold is
-released without a replay, and a later click waits again. A modified or middle
+follows it only to its one exact stand-in: same tag, still marked, same target
+(a form's `action` and `method`, a link's `href`), found by its id or under its
+nearest ancestor with an id; the button is found again by its `name`, `value`,
+`formaction` and `formmethod`. When that is not certain, nothing is replayed.
+The held element carries `data-reactive-awaiting`; a second click meanwhile is
+swallowed, and a click on another held element (or the re-rendered twin)
+supersedes the first. Nothing is replayed either when a request failed in that
+wait (the failing root keeps its `data-reactive-error`; the next click is judged
+afresh, the server stays the gate), when the page changed meanwhile (a Turbo
+visit or page render), or when the wait outlasts twice the request timeout
+(`<meta name="phlex-reactive-timeout">`): a request is stuck, the hold is
+released, and a later click waits again. With nothing pending, the click goes
+out untouched. A modified or middle
 click, or a link with `target` or `download`, is never held, and Turbo never
 prefetches a marked link (a prefetch would read the next page before the save
 lands). `on(..., await_settled: true)` waits the same way before it enqueues
-(through the root now on the same id, when the save's reply replaced it), its
-trigger carries `data-reactive-awaiting` meanwhile, and it is refused with
-`debounce:`/`throttle:`.
+(through the root now on the same id, when the save's reply replaced it, on
+the same page only), its trigger carries `data-reactive-awaiting` meanwhile, a
+repeat click is swallowed, and it is refused with `debounce:`/`throttle:`.
 
 The client also exposes the pieces, from the entry the app already imports
 (`phlex/reactive/reactive_controller`, or `phlex/reactive/core` on the opt-in

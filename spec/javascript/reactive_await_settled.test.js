@@ -355,7 +355,7 @@ test("a form the save's reply removed is not replayed", async () => {
   expect(replays).toHaveLength(0)
 })
 
-test("a submitter that left the form is dropped from the replay", async () => {
+test("a submitter the reply removed is not pressed for the user: no replay", async () => {
   const controller = mount()
   const { el, replays } = form()
   const go = document.getElementById("go")
@@ -367,8 +367,7 @@ test("a submitter that left the form is dropped from the replay", async () => {
   submit(el, go)
   await controller.queue
   await tick(5)
-  expect(replays).toHaveLength(1)
-  expect(replays[0].submitter).toBeNull()
+  expect(replays).toHaveLength(0)
 })
 
 test("a held submit is stopped before any other listener hears it; the replay is heard", async () => {
@@ -462,6 +461,147 @@ test("a held form inside the root a plain replace re-renders is replayed on the 
   expect(replays[0].form.isConnected).toBe(true)
   expect(replays[0].submitter.value).toBe("next")
   expect(replays[0].submitter.isConnected).toBe(true)
+})
+
+// A reply that re-renders the root around a held form, with `markup` as the
+// new content; each form in it records its replay.
+function rerenderOnSave(markup, replays) {
+  respond = () => {
+    const fresh = document.createElement("div")
+    fresh.id = "r"
+    fresh.innerHTML = markup
+    document.getElementById("r").replaceWith(fresh)
+    for (const next of fresh.querySelectorAll("form")) {
+      next.requestSubmit = (submitter) => replays.push({ action: next.getAttribute("action"), value: submitter?.value ?? null })
+    }
+    for (const next of fresh.querySelectorAll("a")) next.click = () => replays.push({ href: next.getAttribute("href") })
+    return ok()
+  }
+}
+
+const HELD = '<form action="/advance" method="post" data-reactive-await-settled><button type="submit" name="step" value="back">Back</button><button type="submit" name="step" value="next">Next</button></form>'
+
+test("a reply that puts another form before the held one: the replay still goes to the held one", async () => {
+  const controller = mount("r", `<input id="f" name="title">${HELD}`)
+  const replays = []
+  rerenderOnSave(`<input id="f" name="title"><form action="/rows/2/delete" method="post"><button type="submit">Delete</button></form>${HELD}`, replays)
+  type(controller, document.getElementById("f"), 5000)
+  const old = document.querySelector("form")
+  submit(old, old.querySelectorAll("button")[1])
+  await controller.queue
+  await tick(5)
+  expect(replays).toEqual([{ action: "/advance", value: "next" }])
+})
+
+test("a reply that drops the held form replays nothing — never the form now at its place", async () => {
+  const controller = mount("r", `<input id="f" name="title">${HELD}`)
+  const replays = []
+  rerenderOnSave('<input id="f" name="title"><form action="/account/delete" method="post"><button type="submit" name="step" value="next">Delete</button></form>', replays)
+  type(controller, document.getElementById("f"), 5000)
+  const old = document.querySelector("form")
+  submit(old, old.querySelectorAll("button")[1])
+  await controller.queue
+  await tick(5)
+  expect(replays).toEqual([])
+})
+
+test("two held forms with the same target after the reply: not certain which, no replay", async () => {
+  const controller = mount("r", `<input id="f" name="title">${HELD}`)
+  const replays = []
+  rerenderOnSave(`<input id="f" name="title">${HELD}${HELD}`, replays)
+  type(controller, document.getElementById("f"), 5000)
+  const old = document.querySelector("form")
+  submit(old, old.querySelectorAll("button")[1])
+  await controller.queue
+  await tick(5)
+  expect(replays).toEqual([])
+})
+
+test("the submitter is found again by name and value, not by its place", async () => {
+  const controller = mount("r", `<input id="f" name="title">${HELD}`)
+  const replays = []
+  // The re-rendered form gains a hidden input before its buttons.
+  rerenderOnSave(`<input id="f" name="title">${HELD.replace('data-reactive-await-settled>', 'data-reactive-await-settled><input type="hidden" name="token" value="x">')}`, replays)
+  type(controller, document.getElementById("f"), 5000)
+  const old = document.querySelector("form")
+  submit(old, old.querySelectorAll("button")[1])
+  await controller.queue
+  await tick(5)
+  expect(replays).toEqual([{ action: "/advance", value: "next" }])
+})
+
+test("a reply that puts another link before the held one: the replay clicks the held one", async () => {
+  const held = '<a href="/next" data-reactive-await-settled>Next</a>'
+  const controller = mount("r", `<input id="f" name="title">${held}`)
+  const replays = []
+  rerenderOnSave(`<input id="f" name="title"><a href="/logout">Log out</a>${held}`, replays)
+  type(controller, document.getElementById("f"), 5000)
+  click(document.querySelector("a"))
+  await controller.queue
+  await tick(5)
+  expect(replays).toEqual([{ href: "/next" }])
+})
+
+test("a Turbo visit during the hold drops it: nothing is replayed on the next page", async () => {
+  const controller = mount()
+  const { el, replays } = form()
+  let answer
+  respond = () => new Promise((resolve) => (answer = resolve))
+  type(controller, document.getElementById("f"), 5000)
+  submit(el, document.getElementById("go"))
+  await tick(0)
+  document.dispatchEvent(new window.CustomEvent("turbo:visit", { bubbles: true }))
+  answer(ok())
+  await controller.queue
+  await tick(5)
+  expect(replays).toHaveLength(0)
+})
+
+test("a page render during an await_settled wait drops the action", async () => {
+  const row = mount("row", '<input id="f">')
+  const step = mount("step", '<button id="advance">Continue</button>')
+  let answer
+  respond = (action) => (action === "save" ? new Promise((resolve) => (answer = resolve)) : ok())
+  type(row, document.getElementById("f"), 5000)
+  const button = document.getElementById("advance")
+  step.dispatch({ target: button, currentTarget: button, params: { action: "advance", params: "{}", awaitSettled: true }, preventDefault() {} })
+  await tick(0)
+  document.dispatchEvent(new window.CustomEvent("turbo:before-render", { bubbles: true }))
+  answer(ok())
+  await row.queue
+  await tick(5)
+  expect(sent).toEqual(["save"])
+})
+
+test("a click on the re-rendered twin while a hold waits supersedes it: one replay", async () => {
+  const controller = mount("r", `<input id="f" name="title">${HELD}`)
+  const replays = []
+  let second
+  let calls = 0
+  respond = () => {
+    calls++
+    if (calls === 1) {
+      const fresh = document.createElement("div")
+      fresh.id = "r"
+      fresh.innerHTML = `<input id="f" name="title">${HELD}`
+      document.getElementById("r").replaceWith(fresh)
+      const next = fresh.querySelector("form")
+      next.requestSubmit = (submitter) => replays.push(submitter?.value ?? null)
+      return ok()
+    }
+    return new Promise((resolve) => (second = resolve))
+  }
+  type(controller, document.getElementById("f"), 5000)
+  controller.dispatch({ params: { action: "other" }, preventDefault() {} }) // a second request, still to come
+  const old = document.querySelector("form")
+  submit(old, old.querySelectorAll("button")[1])
+  await tick(5) // the first reply re-rendered the root; the second is in flight
+  const twin = document.querySelector("form")
+  submit(twin, twin.querySelectorAll("button")[1])
+  second(ok())
+  await controller.queue
+  await tick(5)
+  expect(replays).toEqual(["next"])
 })
 
 test("a held link with an id that a reply re-rendered is replayed on the new link", async () => {

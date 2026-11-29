@@ -106,6 +106,24 @@ RSpec.describe "A click that waits for pending debounced saves (issue #475)", ty
     expect(page.evaluate_script("window.__noReload")).to eq("alive")
   end
 
+  it "a Turbo visit while the click is held drops it: nothing is replayed on the next page" do
+    open_page
+    todo_id = find("[data-testid='held-form'] input[name='todo_id']", visible: :all).value
+    type_title("Hello")
+    find("[data-testid='continue']").click
+    # The same page again: its held form stands where the old one stood.
+    page.execute_script("Turbo.visit('/await_settled')")
+
+    expect(page).to have_no_css("[data-testid='held-form'] input[name='todo_id'][value='#{todo_id}']", visible: :all)
+    expect(page).to have_css("#await-row[data-reactive-connected]")
+    expect(page).to have_no_css("html[data-reactive-active]")
+    # A second visit is the barrier: a wrongly replayed submit would have
+    # reached the server before it.
+    visit "/await_settled/done?todo_id=#{todo_id}&via=barrier"
+    expect(page).to have_css("[data-testid='done']", text: "barrier: Hello")
+    expect(hits).to eq([])
+  end
+
   it "a failed save is not replayed over: the server never sees that submit, the row keeps its error marker" do
     open_page
     type_title("boom")
