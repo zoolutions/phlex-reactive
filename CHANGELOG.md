@@ -29,7 +29,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `flushReactiveDebounces()` and `reactiveSettled({ timeout })`. A pending
   debounce is counted apart from the activity count, so `reactive:idle` and
   `data-reactive-active` keep their meaning. `await_settled:` is a new reserved
-  keyword on `on()`. The default bundle grows by 1,134 B gzip (the split core by 1,163 B).
+  keyword on `on()`. The default bundle grows by 1,149 B gzip (the split core by 1,170 B).
 
 - **Phlex 3 (phlex-rails 3).** The gemspec takes `phlex-rails >= 2.0, < 4`,
   and the gem's own bundle tracks Phlex 3.0.0.beta1. Bundler picks a

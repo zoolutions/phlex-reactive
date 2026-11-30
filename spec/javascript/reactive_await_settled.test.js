@@ -30,6 +30,7 @@ beforeAll(async () => {
 let controllers
 let sent // action names in the order their fetch went out
 let respond // (action) => response, or a promise of one
+let quietConsole
 
 const ok = () => ({
   redirected: false,
@@ -53,10 +54,15 @@ beforeEach(() => {
   window.Turbo = { renderStreamMessage: () => {} }
   sent = []
   respond = () => ok()
+  // Like the real fetch, a request aborts on its signal (the request
+  // timeout), so a reply that never comes does not outlive its test.
   globalThis.fetch = (_url, init) => {
     const action = actionOf(init)
     sent.push(action)
-    return Promise.resolve(respond(action))
+    const aborted = new Promise((_resolve, reject) =>
+      init.signal?.addEventListener?.("abort", () => reject(init.signal.reason), { once: true }),
+    )
+    return Promise.race([Promise.resolve(respond(action)), aborted])
   }
   document.body.innerHTML = ""
   document.head.innerHTML = ""
@@ -65,10 +71,12 @@ beforeEach(() => {
   runtime.__resetReactiveAwaitSettledForTest()
   runtime.registerReactiveAwaitSettled()
   controllers = []
+  quietConsole = console.error
   console.error = () => {}
 })
 
 afterEach(() => {
+  console.error = quietConsole
   for (const controller of controllers) controller.disconnect?.()
   runtime.__resetReactiveAwaitSettledForTest()
   for (const [key, value] of Object.entries(SAVED)) globalThis[key] = value
@@ -226,10 +234,13 @@ test("reactiveSettled waits through a pending debounce: the timer firing is not 
 
 test("reactiveSettled({ timeout }) gives up and says so", async () => {
   const controller = mount()
-  respond = () => new Promise(() => {}) // never answers
+  let answer
+  respond = () => new Promise((resolve) => (answer = resolve)) // no answer within the wait
   controller.dispatch({ params: { action: "save" }, preventDefault() {} })
   const result = await runtime.reactiveSettled({ timeout: 20 })
   expect(result.timedOut).toBe(true)
+  answer(ok())
+  await controller.queue
 })
 
 // --- the declarative hold: forms ---------------------------------------------
@@ -275,6 +286,53 @@ test("a held form submit sends the pending save first, then replays with its sub
   expect(replays[0].sent).toEqual(["save"]) // the save went out before the replay
   expect(replays[0].passed).toBe(true) // the replay is not held again
   expect(el.hasAttribute("data-reactive-awaiting")).toBe(false)
+})
+
+test("a submit another capture listener already cancelled is not held, nor replayed", async () => {
+  const controller = mount()
+  const { el, replays } = form()
+  type(controller, document.getElementById("f"), 5000)
+  const cancel = (event) => event.preventDefault()
+  window.addEventListener("submit", cancel, true)
+  // Registered after ours in the real page would run after it; re-register
+  // ours last so the cancel comes first, as an earlier capture listener's does.
+  runtime.__resetReactiveAwaitSettledForTest()
+  runtime.registerReactiveAwaitSettled()
+  try {
+    submit(el, document.getElementById("go"))
+    expect(el.hasAttribute("data-reactive-awaiting")).toBe(false)
+    runtime.flushReactiveDebounces()
+    await controller.queue
+    await tick(5)
+    expect(replays).toHaveLength(0)
+  } finally {
+    window.removeEventListener("submit", cancel, true)
+  }
+})
+
+test("a reactive:idle listener that starts a request does not hide the failure from the hold", async () => {
+  const controller = mount()
+  const { el, replays } = form()
+  respond = (action) => (action === "save" ? failed() : ok())
+  let started = false
+  const restart = () => {
+    if (started) return
+    started = true
+    controller.dispatch({ params: { action: "refresh" }, preventDefault() {} })
+  }
+  document.addEventListener("reactive:idle", restart)
+  try {
+    type(controller, document.getElementById("f"), 5000)
+    submit(el, document.getElementById("go"))
+    await controller.queue
+    await tick(5)
+    await controller.queue
+    await tick(5)
+    expect(sent).toEqual(["save", "refresh"])
+    expect(replays).toHaveLength(0)
+  } finally {
+    document.removeEventListener("reactive:idle", restart)
+  }
 })
 
 test("a submit with nothing pending is left alone", () => {
@@ -427,7 +485,9 @@ test("a wait past twice the request timeout is released without a replay; a late
   document.head.innerHTML = '<meta name="phlex-reactive-timeout" content="20">'
   const controller = mount()
   const { el, replays } = form()
-  respond = () => new Promise(() => {}) // stuck in flight, whatever its timeout
+  // Stuck in flight past its own timeout (a fetch that ignores its signal).
+  let answer
+  globalThis.fetch = () => new Promise((resolve) => (answer = resolve))
   controller.dispatch({ params: { action: "slow" }, preventDefault() {} })
   submit(el, document.getElementById("go"))
   await tick(30)
@@ -436,6 +496,9 @@ test("a wait past twice the request timeout is released without a replay; a late
   expect(replays).toHaveLength(0)
   expect(el.hasAttribute("data-reactive-awaiting")).toBe(false)
   expect(submit(el, document.getElementById("go")).defaultPrevented).toBe(true)
+  answer(ok())
+  await controller.queue
+  await tick(5)
 })
 
 test("a held form inside the root a plain replace re-renders is replayed on the new form, with its submitter", async () => {
@@ -853,6 +916,52 @@ test("an await_settled trigger on the root a plain replace re-renders goes out t
   await tick(5)
   await controllers.at(-1).queue
   expect(sent).toEqual(["save", "advance"])
+})
+
+test("a controller disconnected in place (its element kept) hands the action to the root's current one", async () => {
+  const row = mount("row", '<input id="f"><button id="advance">Continue</button>')
+  let fresh
+  respond = (action) => {
+    if (action === "save") {
+      // A dormant morph-back: the same element, a new controller.
+      row.disconnect()
+      fresh = new ReactiveController()
+      fresh.element = document.getElementById("row")
+      fresh.tokenValue = "fresh"
+      fresh.connect()
+      controllers.push(fresh)
+    }
+    return ok()
+  }
+  type(row, document.getElementById("f"), 5000)
+  const button = document.getElementById("advance")
+  row.dispatch({ target: button, currentTarget: button, params: { action: "advance", params: "{}", awaitSettled: true }, preventDefault() {} })
+  await row.queue
+  await tick(5)
+  await fresh.queue
+  expect(sent).toEqual(["save", "advance"])
+  expect(fresh.queue).toBeDefined()
+})
+
+test("a wait left over from the last page does not swallow the same trigger on this one", async () => {
+  const row = mount("row", '<input id="f">')
+  const step = mount("step", '<button id="advance">Continue</button>')
+  let answer
+  respond = (action) => (action === "save" ? new Promise((resolve) => (answer = resolve)) : ok())
+  type(row, document.getElementById("f"), 5000)
+  const fire = () => {
+    const button = document.getElementById("advance")
+    step.dispatch({ target: button, currentTarget: button, params: { action: "advance", params: "{}", awaitSettled: true }, preventDefault() {} })
+  }
+  fire()
+  await tick(0)
+  document.dispatchEvent(new window.CustomEvent("turbo:visit", { bubbles: true }))
+  fire() // on the new page, while the old wait still waits
+  answer(ok())
+  await row.queue
+  await tick(5)
+  await step.queue
+  expect(sent).toEqual(["save", "advance"]) // the old page's wait sent nothing; this page's did
 })
 
 test("a waiting await_settled trigger carries data-reactive-awaiting", async () => {

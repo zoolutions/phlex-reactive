@@ -1048,7 +1048,7 @@ visit or page render), or when the wait outlasts twice the request timeout
 (`<meta name="phlex-reactive-timeout">`): a request is stuck, the hold is
 released, and a later click waits again. With nothing pending, the click goes
 out untouched. A modified or middle
-click, or a link with `target` or `download`, is never held, and Turbo never
+click, or a link with `download` or a `target` other than `_self`, is never held, and Turbo never
 prefetches a marked link (a prefetch would read the next page before the save
 lands). `on(..., await_settled: true)` waits the same way before it enqueues
 (through the root now on the same id, when the save's reply replaced it, on

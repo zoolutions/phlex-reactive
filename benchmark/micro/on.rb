@@ -17,9 +17,13 @@ BenchSupport.ips do
   it.report("on(:increment)") { component.send(:on, :increment) }
   it.report("on(:set, event: input, debounce:)") { component.send(:on, :set, event: "input", debounce: 300) }
   it.report("on(:set, count: 3)") { component.send(:on, :set, count: 3) }
+  it.report("on(:increment, await_settled: true)") { component.send(:on, :increment, await_settled: true) }
 end
 
 BenchSupport.header("on allocations (per call)")
 BenchSupport.allocations("on(:increment)") { component.send(:on, :increment) }
 BenchSupport.allocations("on(:set, event: input, debounce:)") { component.send(:on, :set, event: "input", debounce: 300) }
 BenchSupport.allocations("on(:set, count: 3)") { component.send(:on, :set, count: 3) }
+BenchSupport.allocations("on(:increment, await_settled: true)") do
+  component.send(:on, :increment, await_settled: true)
+end

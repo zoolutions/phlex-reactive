@@ -1062,8 +1062,11 @@ export function exitReactiveActivity() {
   if (activityCount === 0) return
   activityCount--
   if (activityCount === 0) {
+    // This window's failures, before reactive:idle's listeners run: one that
+    // starts a request opens the next window and empties the list.
+    const errors = activityErrors
     syncReactiveActivity("reactive:idle")
-    noteSettledWindow(activityErrors)
+    noteSettledWindow(errors)
   }
 }
 
@@ -1303,6 +1306,8 @@ function holdUntilSettled(event, el, same, replay) {
 }
 
 function onAwaitSubmit(event) {
+  // A submit another listener already cancelled is not ours to replay.
+  if (event.defaultPrevented) return
   const form = event.target
   if (form?.tagName !== "FORM") return
   const submitter = event.submitter ?? null
@@ -4348,14 +4353,20 @@ export default class extends Controller {
   // data-reactive-awaiting while it waits.
   #afterSettled(action, params, target, run) {
     const id = this.element.id
-    // Stimulus hands params over parsed: key on their JSON.
-    const key = `${id}\u0000${action}\u0000${typeof params === "string" ? params : JSON.stringify(params)}`
+    // Stimulus hands params over parsed: key on their JSON. The page is in
+    // the key, so a wait left from the last page swallows nothing on this one.
+    const key = `${pageGeneration}\u0000${id}\u0000${action}\u0000${typeof params === "string" ? params : JSON.stringify(params)}`
     if (awaitingTriggers.has(key)) return
     const mark = target?.nodeType === 1 ? target : null
     const waiting = afterPageSettled(this.#timeoutMs(), (go) => {
       awaitingTriggers.delete(key)
       mark?.removeAttribute(AWAITING_ATTR)
-      const controller = this.element.isConnected ? this : id && rootControllers.get(document.getElementById(id))
+      // This controller only while it is still the root's (a dormant
+      // morph-back disconnects it in place); else whoever is on the id now.
+      const controller =
+        this.element.isConnected && rootControllers.get(this.element) === this
+          ? this
+          : id && rootControllers.get(document.getElementById(id))
       if (go && controller) return run(controller)
     })
     awaitingTriggers.add(key)

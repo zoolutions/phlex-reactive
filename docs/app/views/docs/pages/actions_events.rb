@@ -395,7 +395,7 @@ module Views
                 twice the request timeout. With nothing pending, the click is untouched.
               - The held element carries `data-reactive-awaiting`, and a second click
                 meanwhile is swallowed.
-              - A modified or middle click, or a link with `target`/`download`, is
+              - A modified or middle click, or a link with `download` or a `target` other than `_self`, is
                 never held; Turbo never prefetches a marked link.
               - `await_settled:` is refused with `debounce:`/`throttle:`.
 

@@ -32,7 +32,8 @@ class AwaitSettledPage < ApplicationComponent
       input(type: "hidden", name: "todo_id", value: @todo.id)
       button(type: "submit", name: "step", value: "two", data: { testid: "continue" }) { "Continue" }
       # The submitter's formaction/formmethod must survive the replay.
-      button(type: "submit", formaction: "/await_settled/advance?alt=formaction", formmethod: "post",
+      # A GET to a GET-only route: dropping either override would 404.
+      button(type: "submit", formaction: "/await_settled/advance_get", formmethod: "get",
         data: { testid: "continue-formaction" }) { "Continue (formaction)" }
       # The spec makes this one not take focus on click (Safari): no blur flush.
       button(type: "submit", name: "step", value: "unfocused", data: { testid: "continue-unfocused" }) do

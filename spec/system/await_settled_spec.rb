@@ -42,7 +42,8 @@ RSpec.describe "A click that waits for pending debounced saves (issue #475)", ty
     type_title("Hello")
     find("[data-testid='continue-formaction']").click
 
-    expect(page).to have_css("[data-testid='done']", text: "formaction: Hello")
+    expect(page).to have_css("[data-testid='done']", text: "formaction-get: Hello")
+    expect(hits).to eq(["formaction-get"])
   end
 
   it "replays a held form inside the root the save's plain replace re-rendered" do
@@ -128,8 +129,9 @@ RSpec.describe "A click that waits for pending debounced saves (issue #475)", ty
     expect(page).to have_no_css("html[data-reactive-active]")
     # A second visit is the barrier: a wrongly replayed submit would have
     # reached the server before it.
-    visit "/await_settled/done?todo_id=#{todo_id}&via=barrier"
-    expect(page).to have_css("[data-testid='done']", text: "barrier: Hello")
+    # (seen: given, so the barrier reads nothing the save writes.)
+    visit "/await_settled/done?todo_id=#{todo_id}&via=barrier&seen=x"
+    expect(page).to have_css("[data-testid='done']", text: "barrier: x")
     expect(hits).to eq([])
   end
 

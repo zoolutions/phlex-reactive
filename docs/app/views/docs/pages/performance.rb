@@ -369,7 +369,7 @@ module Views
               rake bench           # the micro-benchmark suite (alias for bench:micro)
               rake bench:micro     # render, reactive_token, verify/sign, coerce_params — isolates each method
               rake bench:request   # end-to-end POST /reactive/actions through the full Rack stack
-              rake bench:client    # the client hot paths (extractToken, collectFields, recompute, runOps, connect) via bun
+              rake bench:client    # the client hot paths (extractToken, collectFields, recompute, runOps, connect, debounced input) via bun
               rake bench:one[render]  # a single micro-bench by name
             SHELL
             DocsUI::Prose() do
@@ -403,7 +403,7 @@ module Views
                   code { '#collectFields' }
                   plain ', '
                   code { 'recompute' }
-                  plain ' — with '
+                  plain ', a debounced keystroke — with '
                   a(href: 'https://github.com/evanwashere/mitata') { plain 'mitata' }
                   plain ' + '
                   a(href: 'https://github.com/capricorn86/happy-dom') { plain 'happy-dom' }
@@ -983,7 +983,9 @@ module Views
                 plain ' + '
                 code { 'disconnect()' }
                 plain ' over 2,000 roots (a lifecycle-cycle cost, not connect alone: what every root '
-                plain 'pays once, and the one place a feature module adds work per root, issue #275). '
+                plain 'pays once, and the one place a feature module adds work per root, issue #275), and '
+                plain '1,000 debounced keystrokes on one field (each re-arms the timer the page-wide '
+                plain 'pending-debounce count tracks, issue #475). '
                 plain 'All are driven through the '
                 strong { "controller's public surface" }
                 plain ' ('
