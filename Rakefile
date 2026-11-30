@@ -33,6 +33,7 @@ namespace :spec do
   split_client_specs = Dir["spec/system/*_spec.rb"].grep_v(/default_client/)
     .select { File.read(it).include?(":split_client") }
   split_client_specs += %w[
+    spec/system/await_settled_spec.rb
     spec/system/logo_preview_spec.rb
     spec/system/image_fallback_spec.rb
     spec/system/countdown_spec.rb

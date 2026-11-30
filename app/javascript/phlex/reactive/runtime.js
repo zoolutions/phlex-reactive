@@ -1061,7 +1061,13 @@ export function recordReactiveError({ action = null, kind, status = null, root =
 export function exitReactiveActivity() {
   if (activityCount === 0) return
   activityCount--
-  if (activityCount === 0) syncReactiveActivity("reactive:idle")
+  if (activityCount === 0) {
+    // This window's failures, before reactive:idle's listeners run: one that
+    // starts a request opens the next window and empties the list.
+    const errors = activityErrors
+    syncReactiveActivity("reactive:idle")
+    noteSettledWindow(errors)
+  }
 }
 
 // The current in-flight count — a test seam and a runtime read (an app can gate an
@@ -1097,6 +1103,259 @@ function syncReactiveActivity(eventName) {
     const detail = idle ? { count: activityCount, errors: activityErrors.slice() } : { count: activityCount }
     document.dispatchEvent(new CustomEvent(eventName, { detail }))
   }
+}
+
+// --- Pending debounces, the flush and the settled wait (issue #475) --------
+// A debounce timer that has not fired is an edit the server has not seen, so
+// a click that must follow the page's saves ("Continue") has to see it too.
+// Every armed #debounce timer, on every root, is one flush closure in this
+// Set: added when the timer is armed, removed in #clearDebounce, the one place
+// a timer ends (it fired, a blur flushed it, a newer keystroke replaced it, or
+// the root disconnected), so the count cannot drift. It is counted APART from
+// the activity count: a pending debounce is not a request, and reactive:idle,
+// <html data-reactive-active> (a global spinner) and the busy window's error
+// list keep their meaning while the user types. <html data-reactive-debouncing>
+// is present while the Set is not empty.
+//
+// "Settled" is both at zero: nothing waits and nothing is in flight.
+// reactiveSettled() resolves then, with every failure raised while it waited
+// (each busy window's errors, from each idle edge), so a caller can tell a
+// save that failed from one that landed.
+const DEBOUNCING_ATTR = "data-reactive-debouncing"
+
+const pendingDebounces = new Set()
+let settledWaiters = []
+
+function trackDebounce(flush) {
+  pendingDebounces.add(flush)
+  if (pendingDebounces.size === 1) syncDebouncing()
+}
+
+function untrackDebounce(flush) {
+  if (!pendingDebounces.delete(flush) || pendingDebounces.size > 0) return
+  syncDebouncing()
+  // A microtask later: a timer is cleared just BEFORE its run() enqueues
+  // the request, which then counts as activity, so the settle is not this.
+  queueMicrotask(releaseSettled)
+}
+
+function syncDebouncing() {
+  const root = typeof document !== "undefined" ? document.documentElement : null
+  root?.toggleAttribute?.(DEBOUNCING_ATTR, pendingDebounces.size > 0)
+}
+
+// How many debounced dispatches (and on_client waits) are armed on the page.
+export function reactiveDebounceCount() {
+  return pendingDebounces.size
+}
+
+// Fire every pending debounce on the page now, exactly once each: its timer
+// and blur listener go with it, as on a blur.
+export function flushReactiveDebounces() {
+  for (const flush of [...pendingDebounces]) if (pendingDebounces.has(flush)) flush()
+}
+
+const settledNow = () => activityCount === 0 && pendingDebounces.size === 0
+
+// Resolves with { count: 0, errors } once nothing waits or runs — at once,
+// with no errors, when that is already so. `timeout` (ms) gives up: it then
+// resolves with timedOut: true and the errors seen so far.
+export function reactiveSettled({ timeout } = {}) {
+  if (settledNow()) return Promise.resolve({ count: 0, errors: [] })
+  return new Promise((resolve) => {
+    const waiter = { resolve, errors: [], timer: null }
+    if (Number(timeout) > 0) {
+      waiter.timer = setTimeout(() => {
+        settledWaiters = settledWaiters.filter((other) => other !== waiter)
+        resolve({ count: activityCount, errors: waiter.errors, timedOut: true })
+      }, Number(timeout))
+    }
+    settledWaiters.push(waiter)
+  })
+}
+
+// An idle edge: its window's failures belong to every wait still open.
+function noteSettledWindow(errors) {
+  if (settledWaiters.length === 0) return
+  for (const waiter of settledWaiters) waiter.errors.push(...errors)
+  releaseSettled()
+}
+
+function releaseSettled() {
+  if (!settledNow() || settledWaiters.length === 0) return
+  const waiters = settledWaiters
+  settledWaiters = []
+  for (const waiter of waiters) {
+    clearTimeout(waiter.timer)
+    waiter.resolve({ count: 0, errors: waiter.errors })
+  }
+}
+
+export function __resetReactiveDebouncesForTest() {
+  pendingDebounces.clear()
+  for (const waiter of settledWaiters) clearTimeout(waiter.timer)
+  settledWaiters = []
+  syncDebouncing()
+}
+
+// The per-request timeout (issue #101): <meta name="phlex-reactive-timeout">,
+// 30000 ms when missing or not a positive number.
+function requestTimeoutMs() {
+  const ms = Number(globalThis.document?.querySelector?.('meta[name="phlex-reactive-timeout"]')?.content)
+  return Number.isFinite(ms) && ms > 0 ? ms : 30000
+}
+
+// --- A click that waits for the page to settle (issue #475) ------------------
+// data-reactive-await-settled on a <form> (or its submit button) or an <a
+// href>: a submit or plain click while something is pending or in flight is
+// held — cancelled and stopped before any other listener (Turbo's included)
+// hears it — every pending debounce is flushed, and once the page has settled
+// the action is replayed: form.requestSubmit(submitter), which keeps the
+// submitter's name/value/formaction and goes through Turbo as the original
+// would have, or link.click(). It is NOT replayed when:
+//   * a request failed in that wait (the failing roots keep their error
+//     markers; the next click is judged afresh);
+//   * the wait outlasts twice the request timeout (each request is bounded by
+//     that timeout, so one still in flight then is stuck): the hold is
+//     released, and a later click waits again;
+//   * the page changed meanwhile (a Turbo visit started or a page rendered);
+//   * a newer hold started meanwhile (the latest click wins);
+//   * the element, or the button the user pressed, cannot be found again for
+//     certain after a reply re-rendered it. A re-rendered element is followed
+//     only to its one exact stand-in — same tag, still marked, same target (a
+//     form's action and method, a link's href), by its id or under its
+//     nearest ancestor with an id — and the submitter only to the one button
+//     with the same name, value, formaction and formmethod.
+// With nothing pending the event is left alone. The held element carries
+// data-reactive-awaiting, and a repeat submit or click while it does is
+// swallowed. A link click that opens elsewhere (a modifier key, another
+// button, target, download) is never held, and Turbo never prefetches a
+// marked link: a prefetch reads the next page on hover, before the saves
+// land, and the replayed click would show that stale copy. Window capture
+// listeners: a form in a plain view, outside any reactive root, works the same.
+const AWAIT_SETTLED_ATTR = "data-reactive-await-settled"
+const AWAITING_ATTR = "data-reactive-awaiting"
+
+const replaying = new WeakSet()
+let awaitSettledListeners = null
+let pageGeneration = 0
+let latestHold = 0
+
+const awaitsSettled = (el) => el?.hasAttribute?.(AWAIT_SETTLED_ATTR) === true && el.getAttribute(AWAIT_SETTLED_ATTR) !== "false"
+
+// The one element that stands for `el` once a reply re-rendered it — `same`
+// decides — by its id, or under its nearest ancestor with an id. None, or
+// more than one: null.
+function relocator(el, same) {
+  // getAttribute: a form's .id is its control named "id", when it has one.
+  const id = el.getAttribute("id")
+  const anchor = id ? null : el.parentElement?.closest?.("[id]")
+  return () => {
+    const found = id
+      ? [document.getElementById(id)]
+      : Array.from((anchor && document.getElementById(anchor.getAttribute("id"))?.querySelectorAll(el.tagName)) ?? [])
+    const matches = found.filter((candidate) => candidate?.tagName === el.tagName && same(candidate))
+    return matches.length === 1 ? matches[0] : null
+  }
+}
+
+// The button the user pressed, in `form`: itself, or the one control with
+// the same name, value, formaction and formmethod (null when there is not
+// exactly one).
+const submitterKey = (button) =>
+  [button.tagName, button.type, button.name, button.value, button.getAttribute("formaction"), button.getAttribute("formmethod")].join("\u0000")
+
+function pressedIn(form, submitter, key) {
+  if (submitter.isConnected && submitter.form === form && submitterKey(submitter) === key) return submitter
+  const matches = Array.from(form.elements).filter((control) => submitterKey(control) === key)
+  return matches.length === 1 ? matches[0] : null
+}
+
+// Wait for the page to settle (flushing every pending debounce first), then
+// hand run() whether the held action may still go out: nothing failed, the
+// wait did not give up, and this is still the page it started on.
+function afterPageSettled(timeout, run) {
+  const page = pageGeneration
+  flushReactiveDebounces()
+  return reactiveSettled({ timeout: timeout * 2 }).then(({ errors, timedOut }) =>
+    run(!timedOut && errors.length === 0 && page === pageGeneration),
+  )
+}
+
+function holdUntilSettled(event, el, same, replay) {
+  if (replaying.has(el) || settledNow()) return
+  event.preventDefault()
+  event.stopImmediatePropagation()
+  if (el.hasAttribute(AWAITING_ATTR)) return
+  const hold = ++latestHold
+  const relocate = relocator(el, same)
+  afterPageSettled(requestTimeoutMs(), (go) => {
+    el.removeAttribute(AWAITING_ATTR)
+    // A morph may have kept the node but made it another element (Idiomorph
+    // pairs same-tag siblings without ids): the same identity check for it.
+    const current = el.isConnected && same(el) ? el : relocate()
+    if (!go || hold !== latestHold || !current) return
+    replaying.add(current)
+    try {
+      replay(current)
+    } finally {
+      replaying.delete(current)
+    }
+  })
+  el.setAttribute(AWAITING_ATTR, "")
+}
+
+function onAwaitSubmit(event) {
+  // A submit another listener already cancelled is not ours to replay.
+  if (event.defaultPrevented) return
+  const form = event.target
+  if (form?.tagName !== "FORM") return
+  const submitter = event.submitter ?? null
+  const marked = awaitsSettled(form)
+  if (!marked && !awaitsSettled(submitter)) return
+  // What the user acted on, as it is now — a reply may change the nodes.
+  const target = (el) => [el.getAttribute("action"), el.getAttribute("method")].join("\u0000")
+  const want = target(form)
+  const pressed = submitter && submitterKey(submitter)
+  const same = (candidate) =>
+    target(candidate) === want && (marked ? awaitsSettled(candidate) : awaitsSettled(pressedIn(candidate, submitter, pressed)))
+  holdUntilSettled(event, form, same, (current) => {
+    if (!submitter) return current.requestSubmit()
+    const button = pressedIn(current, submitter, pressed)
+    if (button) current.requestSubmit(button)
+  })
+}
+
+function onAwaitClick(event) {
+  if (event.defaultPrevented || event.button !== 0) return
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  const link = event.target?.closest?.("a[href]")
+  if (!link || !awaitsSettled(link) || link.hasAttribute("download")) return
+  const target = link.getAttribute("target")
+  if (target && target !== "_self") return
+  const href = link.getAttribute("href")
+  const same = (candidate) => candidate.getAttribute("href") === href && awaitsSettled(candidate)
+  holdUntilSettled(event, link, same, (current) => current.click())
+}
+
+export function registerReactiveAwaitSettled() {
+  if (awaitSettledListeners) return
+  if (typeof window === "undefined" || typeof window.addEventListener !== "function") return
+  const pageChanged = () => pageGeneration++
+  awaitSettledListeners = {
+    submit: onAwaitSubmit,
+    click: onAwaitClick,
+    "turbo:before-prefetch": (event) => awaitsSettled(event.target) && event.preventDefault(),
+    // A held click belongs to the page it was made on.
+    "turbo:visit": pageChanged,
+    "turbo:before-render": pageChanged,
+  }
+  for (const [name, fn] of Object.entries(awaitSettledListeners)) window.addEventListener(name, fn, true)
+}
+
+export function __resetReactiveAwaitSettledForTest() {
+  for (const [name, fn] of Object.entries(awaitSettledListeners ?? {})) window.removeEventListener(name, fn, true)
+  awaitSettledListeners = null
 }
 
 // --- Reactive request totals (issue #279) ----------------------------------
@@ -1147,6 +1406,7 @@ export function registerReactiveActions() {
   registerReactiveKeep()
   registerReactiveRejectedFiles()
   registerReactiveImageFallback()
+  registerReactiveAwaitSettled()
   registerReactivePlaintext()
   registerReactiveOffline()
   registerReactiveDev()
@@ -2356,6 +2616,10 @@ function serverRoot(from, selector, stop) {
 // dispatch to the server root above it. A dispatch for a root that has not
 // connected yet (a dormant root being woken) waits here until it does.
 const rootControllers = new WeakMap()
+// The on(..., await_settled: true) triggers waiting for the page to settle
+// (issue #475), by root id + action + params, so a repeat click while one
+// waits is swallowed. Emptied as each wait ends.
+const awaitingTriggers = new Set()
 const heldForwards = new WeakMap()
 
 // Dirty tracking with its navigate-away guard, and the paste-trigger gate:
@@ -3520,8 +3784,19 @@ export default class extends Controller {
     // modifier params (issue #80). The client decides preventDefault behavior
     // from event.params — set by the Ruby on() — never by sniffing the
     // Stimulus descriptor.
-    const { action, params, debounce, throttle, confirm, confirmWhen, outside, window: windowBound, optimistic, prevent } =
-      event.params
+    const {
+      action,
+      params,
+      debounce,
+      throttle,
+      confirm,
+      confirmWhen,
+      outside,
+      window: windowBound,
+      optimistic,
+      prevent,
+      awaitSettled,
+    } = event.params
     if (!action) return
 
     // The pending-state hint (issue #181): data-reactive-busy-param. During a
@@ -3610,7 +3885,7 @@ export default class extends Controller {
     // conditional form is the bindings feature's: on the opt-in client its
     // answer may come a moment later (a promise), once the module is here.
     const message = this.#effectiveConfirmMessage(confirm, confirmWhen)
-    const proceed = () => this.#proceed(target, action, params, debounce, throttle, optimistic, busy)
+    const proceed = () => this.#proceed(target, action, params, debounce, throttle, optimistic, busy, awaitSettled)
 
     // No message → proceed straight away (unchanged fast path).
     if (!message) return proceed()
@@ -4025,7 +4300,7 @@ export default class extends Controller {
   // Split out of dispatch so both the no-confirm fast path and the post-confirm
   // microtask share one place (issue #55). `target` is captured up front because
   // this can run in a later microtask, after event.target has been reset.
-  #proceed(target, action, params, debounce, throttle, optimistic, busy) {
+  #proceed(target, action, params, debounce, throttle, optimistic, busy, awaitSettled) {
     // Lifecycle veto point (issue #79): one cancelable reactive:before-dispatch
     // per user gesture — post-preventDefault, post-confirm, PRE-debounce (and
     // PRE-throttle, the same timing). event.preventDefault() skips the
@@ -4039,6 +4314,15 @@ export default class extends Controller {
       element: this.element,
     }, { cancelable: true })
     if (before.defaultPrevented) return
+
+    // on(..., await_settled: true) (issue #475): flush the page's pending
+    // debounces and enqueue only once the page has settled — not at all when
+    // a failure was raised meanwhile, or the root left. Nothing pending: now.
+    // A repeat click while it waits is swallowed. (Ruby refuses it with
+    // debounce:/throttle:.)
+    if (awaitSettled && !settledNow()) {
+      return this.#afterSettled(action, params, target, (controller) => controller.#enqueue(action, params, optimistic, target, busy))
+    }
 
     // Debounced trigger (e.g. on(:update, event: "input", debounce: 300)):
     // coalesce rapid events into ONE round trip after a quiet period, instead of
@@ -4058,6 +4342,36 @@ export default class extends Controller {
     if (throttleMs > 0) return this.#throttleDispatch(target, throttleMs, action, params, optimistic, busy)
 
     return this.#enqueue(action, params, optimistic, target, busy)
+  }
+
+  // on(..., await_settled: true) (issue #475): the page-settled wait of a
+  // held form, for an action. A reply that replaced this root (a plain
+  // replace) hands the action to the controller now on the same id, which
+  // reads its own fresh token and fields — on the same page only. One wait
+  // per root id + action + params, so a repeat click (on the trigger, or on
+  // its re-rendered twin) is swallowed; the trigger carries
+  // data-reactive-awaiting while it waits.
+  #afterSettled(action, params, target, run) {
+    const id = this.element.id
+    // Stimulus hands params over parsed: key on their JSON. The page is in
+    // the key, so a wait left from the last page swallows nothing on this one.
+    const key = `${pageGeneration}\u0000${id}\u0000${action}\u0000${typeof params === "string" ? params : JSON.stringify(params)}`
+    if (awaitingTriggers.has(key)) return
+    const mark = target?.nodeType === 1 ? target : null
+    const waiting = afterPageSettled(this.#timeoutMs(), (go) => {
+      awaitingTriggers.delete(key)
+      mark?.removeAttribute(AWAITING_ATTR)
+      // This controller only while it is still the root's (a dormant
+      // morph-back disconnects it in place); else whoever is on the id now.
+      const controller =
+        this.element.isConnected && rootControllers.get(this.element) === this
+          ? this
+          : id && rootControllers.get(document.getElementById(id))
+      if (go && controller) return run(controller)
+    })
+    awaitingTriggers.add(key)
+    mark?.setAttribute(AWAITING_ATTR, "")
+    return waiting
   }
 
   // Apply the optimistic hint ONCE (recording its inverse) and chain the round
@@ -4140,7 +4454,10 @@ export default class extends Controller {
   // on_client debounce on one input never cancel each other. A window-bound
   // trigger gets no blur flush: a window blur is a tab switch, not an edit.
   #debounce(target, key, ms, run) {
-    this.#clearDebounce(target, key)
+    // A newer keystroke replaces the timer: the old one leaves the page-wide
+    // count only after the new one joined it (issue #475), so the count never
+    // touches 0 between them and <html> is not re-marked per keystroke.
+    const previous = this.#debounceTimers.get(target)?.get(key)
 
     const flush = () => {
       this.#clearDebounce(target, key)
@@ -4151,14 +4468,22 @@ export default class extends Controller {
     let pending = this.#debounceTimers.get(target)
     if (!pending) this.#debounceTimers.set(target, (pending = new Map()))
     pending.set(key, { timer, flush })
+    // Issue #475: counted and flushable page-wide until #clearDebounce.
+    trackDebounce(flush)
+    if (previous) this.#dropDebounce(target, previous)
+  }
+
+  #dropDebounce(target, pending) {
+    clearTimeout(pending.timer)
+    target?.removeEventListener?.("blur", pending.flush)
+    untrackDebounce(pending.flush)
   }
 
   #clearDebounce(target, key) {
     const byKey = this.#debounceTimers.get(target)
     const pending = byKey?.get(key)
     if (!pending) return
-    clearTimeout(pending.timer)
-    target?.removeEventListener?.("blur", pending.flush)
+    this.#dropDebounce(target, pending)
     byKey.delete(key)
     if (byKey.size === 0) this.#debounceTimers.delete(target)
   }
@@ -5236,10 +5561,7 @@ export default class extends Controller {
   // timeout (which would reintroduce the wedged-queue bug) or set a zero/negative
   // window that aborts instantly.
   #timeoutMs() {
-    if (this.#timeoutMsCache != null) return this.#timeoutMsCache
-    const raw = document.querySelector('meta[name="phlex-reactive-timeout"]')?.content
-    const ms = Number(raw)
-    return (this.#timeoutMsCache = Number.isFinite(ms) && ms > 0 ? ms : 30000)
+    return (this.#timeoutMsCache ??= requestTimeoutMs())
   }
 
   // CSRF token and connection id are read LIVE (not cached) on purpose: Rails

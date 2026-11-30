@@ -26,6 +26,7 @@ module Views
           transaction_opt_out
           keyboard
           timing
+          await_settled
           modifiers
           shortcuts
           keep_default
@@ -356,6 +357,58 @@ module Views
           end
         end
 
+        def await_settled
+          DocsUI::Section('Wait for pending saves — await_settled:') do
+            md <<~MD
+              A "Continue" beside debounced autosave fields races the last save: the
+              click can reach the server before the edit is stored, and a submit that
+              skips the blur (Enter in the field, a button that takes no focus,
+              `requestSubmit()`) leaves the save in its timer (issue #475). Mark the
+              click, and it waits:
+
+              ```ruby
+              # A form or a link, in any Phlex view (include
+              # Phlex::Reactive::AwaitSettled where the view is not a component):
+              form(action: advance_list_path(list), method: "post", **reactive_await_settled) do
+                button(type: "submit", name: "step", value: "next") { "Continue" }
+              end
+              a(href: next_step_path, **reactive_await_settled) { "Next" }
+
+              # A reactive trigger on another root:
+              button(**on(:advance, await_settled: true)) { "Continue" }
+              ```
+
+              - A marked submit or plain click made while a debounce is pending or a
+                request is in flight is **held**: every pending debounce on the page
+                is sent at once, and once the last reply is applied the submit is
+                replayed with `requestSubmit(submitter)` (its `name`/`value` and
+                Turbo's handling kept) or the link is clicked again.
+              - When the save's reply re-rendered the form or link (a plain replace of
+                a root around it), the replay follows it only to its one exact
+                stand-in: same tag, still marked, same `action`/`method` or `href`,
+                by its id or under its nearest ancestor with an id; the button by its
+                `name`, `value`, `formaction` and `formmethod`. Not certain: no replay
+                (so held forms repeated per row with one `action` each need an id).
+              - No replay either after a failure in that wait (the failing root keeps
+                its `data-reactive-error`; the next click is judged afresh), a page
+                change (a Turbo visit or render), a newer held click, or a wait past
+                twice the request timeout. With nothing pending, the click is untouched.
+              - The held element carries `data-reactive-awaiting`, and a second click
+                meanwhile is swallowed.
+              - A modified or middle click, or a link with `download` or a `target` other than `_self`, is
+                never held; Turbo never prefetches a marked link.
+              - `await_settled:` is refused with `debounce:`/`throttle:`.
+
+              The client exports the pieces — `reactiveDebounceCount()` (with
+              `<html data-reactive-debouncing>`), `flushReactiveDebounces()` and
+              `await reactiveSettled({ timeout })` — from the entry the app imports
+              (`phlex/reactive/reactive_controller`, or `phlex/reactive/core`). A pending debounce is counted
+              apart from the activity count: `reactive:idle` still means no request
+              in flight.
+            MD
+          end
+        end
+
         def modifiers
           DocsUI::Section('Page-level modifiers — window:, outside:, once:') do
             md <<~MD
@@ -518,6 +571,7 @@ module Views
               | `outside:` | fire only outside the root (implies `window:`) |
               | `once:` | fire at most once |
               | `prevent:` | `false` keeps an element-bound trigger's native default (#433) |
+              | `await_settled:` | `true` waits for the page's pending debounced saves before enqueuing (#475) |
               | `shortcut:` | a page-level keyboard chord (`"mod+z"`): platform `mod`, skips typing and a key already handled, prevented |
               | `confirm:` | gate behind a confirmation dialog — a String (always), or a Hash (conditional, #179) |
               | `optimistic:` | reversible cosmetic hint applied before the round trip |

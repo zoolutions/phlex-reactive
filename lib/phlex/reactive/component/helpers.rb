@@ -18,6 +18,7 @@ module Phlex
         include Editable
         include MediaBinding
         include ImageFallbackBinding
+        include Phlex::Reactive::AwaitSettled
         include CountdownBinding
         include CssVarsBinding
         include SharedField
@@ -340,6 +341,15 @@ module Phlex
         # trigger does not cancel the default; the dialog gates only its action.
         #   div(**on(:track, event: "drop", prevent: false))
         #
+        # `await_settled: true` (issue #475, also RESERVED) holds the action
+        # until the page has settled: the client sends every pending debounced
+        # dispatch on the page at once and enqueues this one only after the
+        # last reply is applied — not at all if a request failed meanwhile. A
+        # repeat click while it waits is swallowed. A "Continue" beside
+        # debounced autosave fields. Refused with debounce:/throttle:. The
+        # same hold for a plain form or link is reactive_await_settled.
+        #   button(**on(:advance, await_settled: true)) { "Continue" }
+        #
         # `optimistic:` (issue #98) — a small, ALWAYS-REVERSIBLE vocabulary of
         # COSMETIC hints the client applies the instant the trigger fires and
         # REVERTS if the round trip fails, so a click/toggle gives instant feedback
@@ -386,7 +396,7 @@ module Phlex
         #   button(**on(:destroy, confirm: "Sure?", busy: { add_class: "opacity-50" })) { "Delete" }
         def on(action_name, event: nil, debounce: nil, throttle: nil, confirm: nil,
                window: false, once: false, outside: false, optimistic: nil, busy: nil,
-               shortcut: nil, prevent: true, **params)
+               shortcut: nil, prevent: true, await_settled: false, **params)
           reject_removed_on_kwargs!(action_name, params)
           # A typo'd or forgotten action renders fine and only surfaces as an
           # opaque 403 at CLICK time (the endpoint's default-deny). Under
@@ -421,6 +431,7 @@ module Phlex
           # Guarded here, not inside: building the caller label allocates (on() is a hot path).
           shortcut = shortcut_for!("on(#{action_name.inspect})", shortcut, event:, window:, outside:) unless shortcut.nil?
           keeps_default!("on(#{action_name.inspect})", prevent, shortcut) unless prevent == true
+          awaits_settled!(action_name, debounce, throttle, await_settled) unless await_settled == false
           event ||= "click"
           window_bound = window || outside || !shortcut.nil?
           action = trigger_descriptors(event, shortcut, window_bound, "dispatch", once)
@@ -448,6 +459,8 @@ module Phlex
           # Stimulus typecasts "false" back to false). A window binding never
           # prevents, so it carries nothing.
           attrs[:data][:reactive_prevent_param] = "false" unless prevent || window_bound
+          # Issue #475: the STRING "true", for the reason outside: is one.
+          attrs[:data][:reactive_await_settled_param] = "true" if await_settled
           # Issue #357: the client reads the shortcut to pick the twin for its
           # platform, skip editable targets and prevent the chord.
           attrs[:data][:reactive_shortcut_param] = shortcut_param_attr(shortcut) if shortcut
@@ -2022,6 +2035,22 @@ module Phlex
               "binding; drop #{name}"
           end
           Phlex::Reactive::Shortcut.parse(shortcut)
+        end
+
+        # Issue #475: await_settled: is true or false, and holds a one-off
+        # gesture: a debounced or throttled trigger fires on a hot event.
+        def awaits_settled!(action_name, debounce, throttle, await_settled)
+          caller = "on(#{action_name.inspect})"
+          unless await_settled == true
+            raise ArgumentError, "#{caller} await_settled: must be true or false, got #{await_settled.inspect}"
+          end
+
+          wait = ("debounce:" if debounce) || ("throttle:" if throttle)
+          return unless wait
+
+          raise ArgumentError,
+            "#{caller} got await_settled: with #{wait} — await_settled: holds a one-off gesture (a Continue " \
+            "button) until the page's saves settle; drop #{wait}"
         end
 
         # Issue #433: validate prevent: once it is not the default true — only

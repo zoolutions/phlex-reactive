@@ -8,6 +8,29 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **A click can wait for the page's pending debounced saves (#475).** A
+  "Continue" beside debounced autosave fields used to race the last save: the
+  click could reach the server first, and a submit that skips the blur (Enter
+  in the field, a button that takes no focus, `requestSubmit()`) left the save
+  in its timer. `reactive_await_settled` marks a form, its submit button or a
+  link (every component has it; a plain Phlex view includes
+  `Phlex::Reactive::AwaitSettled`), and `on(:advance, await_settled: true)` a
+  reactive trigger. A marked submit or click made while a debounce is pending
+  or a request is in flight is held: the client sends every pending debounce
+  on the page at once, waits until the last reply is applied, then replays it
+  (`requestSubmit(submitter)` through Turbo, or the link's click), following a
+  re-rendered element only to its one exact stand-in (same tag, still marked,
+  same action/method or href; the button by name, value, formaction and
+  formmethod). Nothing is replayed after a failure in that wait (the failing
+  root keeps its error marker), a page change, a newer held click, or a wait
+  past twice the request timeout. With nothing pending the click is untouched. A marked link is never prefetched by
+  Turbo. The client exports the pieces:
+  `reactiveDebounceCount()` (with `<html data-reactive-debouncing>`),
+  `flushReactiveDebounces()` and `reactiveSettled({ timeout })`. A pending
+  debounce is counted apart from the activity count, so `reactive:idle` and
+  `data-reactive-active` keep their meaning. `await_settled:` is a new reserved
+  keyword on `on()`. The default bundle grows by 1,149 B gzip (the split core by 1,170 B).
+
 - **Phlex 3 (phlex-rails 3).** The gemspec takes `phlex-rails >= 2.0, < 4`,
   and the gem's own bundle tracks Phlex 3.0.0.beta1. Bundler picks a
   prerelease only when asked, so an app opts in with
