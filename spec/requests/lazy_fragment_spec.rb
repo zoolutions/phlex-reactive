@@ -45,6 +45,13 @@ RSpec.describe "cacheable lazy fragments", type: :request do
     response.headers["Vary"].to_s.split(",").map(&:strip)
   end
 
+  # Field names are case-insensitive, so a Cookie in any case counts. Rails
+  # (8.1.4.1+) appends its own negotiation fields (Accept, X-Requested-With),
+  # which is why these examples never compare the whole list.
+  def vary_count(field)
+    vary.count { it.casecmp?(field) }
+  end
+
   def cache_directives
     response.headers["Cache-Control"].to_s.split(",").map(&:strip).sort
   end
@@ -104,13 +111,27 @@ RSpec.describe "cacheable lazy fragments", type: :request do
     it "adds Cookie to a Vary the base controller already set, instead of replacing it" do
       get_fragment(extra_headers: { "X-Dummy-Vary" => "Accept-Language" })
 
-      expect(vary).to contain_exactly("Accept-Language", "Cookie")
+      expect(vary).to include("Accept-Language")
+      expect(vary_count("Cookie")).to eq(1)
     end
 
     it "does not repeat Cookie when the base controller already varies on it" do
       get_fragment(extra_headers: { "X-Dummy-Vary" => "Cookie" })
 
-      expect(vary).to eq(["Cookie"])
+      expect(vary_count("Cookie")).to eq(1)
+    end
+
+    it "does not repeat Cookie when the base controller varies on it in another case" do
+      get_fragment(extra_headers: { "X-Dummy-Vary" => "cookie" })
+
+      expect(vary_count("Cookie")).to eq(1)
+    end
+
+    it "leaves Vary: * alone — it already varies on everything" do
+      get_fragment(extra_headers: { "X-Dummy-Vary" => "*" })
+
+      expect(vary).to include("*")
+      expect(vary_count("Cookie")).to eq(0)
     end
 
     it "carries an ETag and answers a matching revalidation with 304, still private" do
@@ -577,7 +598,8 @@ RSpec.describe "cacheable lazy fragments", type: :request do
       cookies[:viewer] = "alice"
       get_fragment(menu_url(viewer: "alice"), extra_headers: { "X-Dummy-Vary" => "Accept-Language" })
 
-      expect(vary).to eq(["Accept-Language"])
+      expect(vary).to include("Accept-Language")
+      expect(vary_count("Cookie")).to eq(0)
     end
 
     it "is cacheable WITHOUT Vary: Cookie when the URL names this session's viewer" do

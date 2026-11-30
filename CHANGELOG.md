@@ -56,6 +56,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `>` in attribute values as `&gt;` (`click-&gt;reactive#dispatch`). Browsers
   decode it, so Stimulus reads the same action.
 
+### Fixed
+
+- **A cacheable fragment adds `Vary: Cookie` once, in any case (#485).** A
+  base controller that already varied on `cookie` (lowercase) got a second
+  `Cookie` appended, and `Vary: *` became `*, Cookie`; both are now left as
+  the app set them. The fragment specs no longer compare the whole `Vary`
+  list, so Rails 8.1.4.1 appending `Accept, X-Requested-With` does not fail
+  them.
+
 ## [0.19.0] - 2026-11-28
 
 ### Added
