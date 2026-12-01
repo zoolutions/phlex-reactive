@@ -1549,7 +1549,9 @@ button(**on_client(:click, js
   reload. Allowed in a broadcast (it only reads the subscriber's own page).
 - **`focus(to)`** focuses the first match; **`focus_first(to)`** focuses the first
   match's first focusable descendant (e.g. the first menuitem inside an opened
-  menu). Later matches are left alone (#488).
+  menu). Later matches are left alone (#488), so a selector whose first match
+  cannot take focus (a `check_box`'s hidden twin) focuses nothing: name the
+  element alone.
 - **`blur(to)`** (#399) blurs the focused element when it is a match or sits
   inside one, so Escape ends a menu's `:focus-within`
   (`on_client("keydown.esc", js.blur("#menu"))`); focus elsewhere on the page is
