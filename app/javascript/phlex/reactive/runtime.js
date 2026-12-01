@@ -1660,8 +1660,9 @@ const CLIENT_OPS = Object.freeze({
     else el.setAttribute(args.name, "")
   },
 
-  // Focus ops (issue #96). focus targets the match itself; focus_first targets
-  // its first focusable descendant (opened-menu → first menuitem).
+  // Focus ops (issue #96). focus targets the first match itself; focus_first
+  // targets the first match's first focusable descendant (opened-menu → first
+  // menuitem). FIRST match only (FIRST_MATCH_OPS, issue #488).
   focus: (el) => el.focus?.(),
   focus_first: (el) => firstFocusable(el)?.focus?.(),
   // Issue #399: blur the focused element when it is the target or inside it
@@ -2381,9 +2382,11 @@ function bindingsAlreadyRan(event, controller) {
   return false
 }
 
-// Ops that act on the first match only (issue #471): clicking every match
-// would follow several links or submit several forms.
-const FIRST_MATCH_OPS = new Set(["click"])
+// Ops that act on the first match only: clicking every match would follow
+// several links or submit several forms (issue #471), and focusing every match
+// would leave the last one holding focus (issue #488). blur stays on every
+// match: it only blurs the focused element when it is, or sits inside, one.
+const FIRST_MATCH_OPS = new Set(["click", "focus", "focus_first"])
 
 // Interpret a [[name, args], ...] op list against the frozen CLIENT_OPS
 // whitelist (issues #95/#96/#97). `resolveTargets(args)` returns the element(s)

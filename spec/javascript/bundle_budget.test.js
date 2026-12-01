@@ -249,7 +249,8 @@ const SLACK = 250
 // or under a newer hold) 157 B: 44,738 B; the third (the same check for a node a morph kept, params
 // keyed on their JSON) 28 B: 44,766 B; its review fixes (an idle listener cannot hide a failure, a
 // cancelled submit is not held, the page in the wait key, the root's current controller) 15 B: 44,781 B.
-const BUNDLE_GZIP_CEILING = 44_781
+// Issue #488 (focus and focus_first act on the first match, in the runtime) adds 3 B: 44,784 B.
+const BUNDLE_GZIP_CEILING = 44_784
 const TARGET_BUNDLE_GZIP = 22_700
 // The split core (the runtime + the import table). The monolith was 22,272 B;
 // phase 1 (the loader) brought it to 22,787 B, phase 2 (persist + editors
@@ -344,7 +345,8 @@ const TARGET_BUNDLE_GZIP = 22_700
 // Issue #475 (the pending-debounce count, the flush, the settled wait and the hold) adds 773 B: 20,826 B;
 // its validation fixes 202 B: 21,028 B; the second pass 161 B: 21,189 B; the third 27 B: 21,216 B;
 // its review fixes 7 B: 21,223 B.
-const CORE_GZIP_CEILING = 21_223
+// Issue #488 (focus and focus_first act on the first match) adds 7 B: 21,230 B.
+const CORE_GZIP_CEILING = 21_230
 const FEATURE_GZIP_CEILINGS = {
   // Issue #319 (bulk selection) took it from 5,360 B to 5,967 B; its review
   // fixes to 6,015 B. Issue #310 (listeners and seeds as closures, no
@@ -522,7 +524,8 @@ const FEATURE_GZIP_CEILINGS = {
 // its validation fixes (-85 B subscribe) 53,322 B.
 // Issue #475 (+773 B core) 54,095 B; its validation fixes (+202 B core) 54,297 B; the second pass
 // (+161 B core) 54,458 B; the third (+27 B core) 54,485 B; its review fixes (+7 B core) 54,492 B.
-const SPLIT_TOTAL_GZIP_CEILING = 54_492
+// Issue #488 (focus and focus_first on the first match, +7 B core) 54,499 B.
+const SPLIT_TOTAL_GZIP_CEILING = 54_499
 // The maintainer's target for the core. Asserted as the ratchet when met.
 const TARGET_CORE_GZIP = 10 * 1024
 

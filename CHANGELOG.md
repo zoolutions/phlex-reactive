@@ -64,6 +64,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the app set them. The fragment specs no longer compare the whole `Vary`
   list, so Rails 8.1.4.1 appending `Accept, X-Requested-With` does not fail
   them.
+- **`js.focus` and `js.focus_first` act on the first match (#488).** The
+  client focused every match in turn, so with several matches the last one
+  kept focus (`focus_first`: the last match's first focusable descendant),
+  although the doc promised the first. Both now act on the first match only,
+  like `js.click`, on the client and in a reply's `js`. `js.blur` still acts
+  on every match: focus inside any of them ends.
 
 ## [0.19.0] - 2026-11-28
 
