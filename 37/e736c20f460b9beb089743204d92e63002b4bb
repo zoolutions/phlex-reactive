@@ -1,0 +1,24 @@
+spec/javascript/reactive_run_ops_extended.test.js
+  s_7e45c40f5962b6::t_42cba82fc21cef 354-385
+  s_7e45c40f5962b6::t_1e77915bf16943 431-447
+CHANGELOG.md
+  s_7e45c40f5962b6::t_799886298987aa 67-72
+spec/javascript/reactive_js_stream.test.js
+  s_7e45c40f5962b6::t_8dcb8022c84a38 419-437
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "37e736c20f460b9beb089743204d92e63002b4bb",
+  "prompts": {},
+  "sessions": {
+    "s_7e45c40f5962b6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "31f71cf7-a26c-46d1-b2dd-2ccfcfc2ad7b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
