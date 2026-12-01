@@ -64,6 +64,19 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the app set them. The fragment specs no longer compare the whole `Vary`
   list, so Rails 8.1.4.1 appending `Accept, X-Requested-With` does not fail
   them.
+- **`js.focus` and `js.focus_first` act on the first match (#488).** The
+  client focused every match in turn, so with several matches the last one
+  kept focus (`focus_first`: the last match's first focusable descendant),
+  although the doc promised the first. Both now act on the first match only,
+  like `js.click`, on the client and in a reply's `js`. `js.blur` still acts
+  on every match: focus inside any of them ends. A selector whose first match
+  cannot take focus (a Rails `check_box`'s hidden twin, a hidden copy of a
+  field, a `focus_first` container with nothing focusable inside) now focuses
+  nothing where a later match used to win: name the element alone
+  (`js.focus("#todo_done")`). `js.focus_first` no longer picks a hidden input
+  or a disabled control either, even one with a `tabindex`: a form whose first
+  field is its authenticity token now focuses its first real control instead
+  of nothing.
 
 ## [0.19.0] - 2026-11-28
 

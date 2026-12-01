@@ -326,11 +326,12 @@ module Phlex
 
       # --- Focus (issue #96) ---
       #
-      # focus(to)        — focus the FIRST match of the selector.
-      # focus_first(to)  — focus the first FOCUSABLE DESCENDANT of the match
+      # focus(to)        — focus the FIRST match of the selector (issue #488:
+      #                    later matches are left alone).
+      # focus_first(to)  — focus the FIRST match's first FOCUSABLE DESCENDANT
       #                    (e.g. focus the first menuitem inside an opened menu).
-      # blur(to)         — blur the focused element when it IS the match or sits
-      #                    inside it (issue #399): Escape ends a menu's
+      # blur(to)         — blur the focused element when it IS a match or sits
+      #                    inside one (issue #399): Escape ends a menu's
       #                    :focus-within. Focus elsewhere is left alone.
 
       def focus(to, global: false)

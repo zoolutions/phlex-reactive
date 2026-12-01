@@ -1548,10 +1548,12 @@ button(**on_client(:click, js
   holds the copied value is not rewritten, so the same image twice does not
   reload. Allowed in a broadcast (it only reads the subscriber's own page).
 - **`focus(to)`** focuses the first match; **`focus_first(to)`** focuses the first
-  focusable descendant of the match (e.g. the first menuitem inside an opened
-  menu).
-- **`blur(to)`** (#399) blurs the focused element when it is the match or sits
-  inside it, so Escape ends a menu's `:focus-within`
+  match's first focusable descendant (e.g. the first menuitem inside an opened
+  menu). Later matches are left alone (#488), so a selector whose first match
+  cannot take focus (a `check_box`'s hidden twin) focuses nothing: name the
+  element alone.
+- **`blur(to)`** (#399) blurs the focused element when it is a match or sits
+  inside one, so Escape ends a menu's `:focus-within`
   (`on_client("keydown.esc", js.blur("#menu"))`); focus elsewhere on the page is
   left alone. Actor-only like focus: refused in broadcasts.
 - **`click(to = :trigger, global: false)`** (#471) calls `HTMLElement#click()`

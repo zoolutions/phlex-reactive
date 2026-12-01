@@ -713,6 +713,12 @@ class DemosController < ActionController::Base
     render html: render_to_string(BlurMenuComponent.new, layout: false).html_safe, layout: true
   end
 
+  # Issue #488: js.focus / js.focus_first take the first of several matches;
+  # js.blur still acts on every match. No actions (client-op only).
+  def focus_first_match
+    render html: render_to_string(FocusFirstMatchComponent.new, layout: false).html_safe, layout: true
+  end
+
   # Issue #471: js.click — Space follows a link, a button clicks a form's
   # submit button or a link under a prevent: false click binding. ?arrived=
   # names which one landed. No actions.

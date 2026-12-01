@@ -416,6 +416,25 @@ test("a focus_first op sticks the same way (issue #446)", () => {
   expect(field.focusCount).toBe(1)
 })
 
+// Issue #488: the stream path goes through the same applyOps, so a reply's
+// focus lands on the first match, not the last.
+test("a reply's focus op focuses the first of several matches (issue #488)", () => {
+  const actions = stubTurbo()
+  registerReactiveJs()
+  const frames = stubFrames()
+  const doc = focusDocument()
+  const first = focusable(doc, "first")
+  const second = focusable(doc, "second")
+  doc.matches["[role=menuitem]"] = [first, second]
+
+  renderStreamMessage(actions, doc, streamEl({ ops: JSON.stringify([["focus", { to: "[role=menuitem]" }]]) }))
+  frames.frame()
+  frames.frame()
+
+  expect(doc.activeElement.id).toBe("first")
+  expect(second.focusCount).toBe(0)
+})
+
 test("the ops before a focus op run at once; the focus op and the rest of its chain wait one frame, in order (issue #446)", () => {
   const actions = stubTurbo()
   registerReactiveJs()

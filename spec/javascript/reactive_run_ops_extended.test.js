@@ -351,6 +351,54 @@ test("focus_first focuses the first focusable descendant of the match", () => {
   expect(firstItem.focused).toBe(1)
 })
 
+// Issue #488: focus and focus_first act on the FIRST match, like click.
+// Focusing each match in turn left the LAST one holding focus.
+test("focus with several matches focuses the first match only (issue #488)", () => {
+  const root = makeRoot()
+  const items = [makeEl({ owner: root }), makeEl({ owner: root }), makeEl({ owner: root })]
+  root.querySelectorAll = (sel) => (sel === "#items [role=menuitem]" ? items : [])
+  const controller = buildController(root)
+
+  fire(controller, { ops: [["focus", { to: "#items [role=menuitem]" }]] })
+
+  expect(items.map((item) => item.focused)).toEqual([1, 0, 0])
+  expect(globalThis.document.activeElement).toBe(items[0])
+})
+
+test("focus_first with several matching containers focuses inside the first (issue #488)", () => {
+  const root = makeRoot()
+  const firstMenu = makeEl({ owner: root })
+  const secondMenu = makeEl({ owner: root })
+  const firstItem = makeEl({ owner: root })
+  const secondItem = makeEl({ owner: root })
+  firstMenu.querySelectorAll = () => [firstItem]
+  secondMenu.querySelectorAll = () => [secondItem]
+  root.querySelectorAll = (sel) => (sel === "[role=menu]" ? [firstMenu, secondMenu] : [])
+  const controller = buildController(root)
+
+  fire(controller, { ops: [["focus_first", { to: "[role=menu]" }]] })
+
+  expect(firstItem.focused).toBe(1)
+  expect(secondItem.focused).toBe(0)
+  expect(globalThis.document.activeElement).toBe(firstItem)
+})
+
+test("focus_first never falls through to a later match when the first holds nothing focusable (issue #488)", () => {
+  const root = makeRoot()
+  const emptyMenu = makeEl({ owner: root })
+  const secondMenu = makeEl({ owner: root })
+  const secondItem = makeEl({ owner: root })
+  emptyMenu.querySelectorAll = () => []
+  secondMenu.querySelectorAll = () => [secondItem]
+  root.querySelectorAll = (sel) => (sel === "[role=menu]" ? [emptyMenu, secondMenu] : [])
+  const controller = buildController(root)
+
+  fire(controller, { ops: [["focus_first", { to: "[role=menu]" }]] })
+
+  expect(secondItem.focused).toBe(0)
+  expect(globalThis.document.activeElement).toBe(null)
+})
+
 // Issue #446 defers a reply's focus ops past Turbo's stream focus restore. An
 // on_client op runs in no stream render, so it stays synchronous, in order.
 test("on_client focus ops never wait for a frame (issue #446)", () => {
@@ -391,6 +439,23 @@ test("blur blurs the active element when it sits inside the target", () => {
   query.focus()
 
   fire(controller, { ops: [["blur", { to: "#menu" }]] })
+
+  expect(query.blurred).toBe(1)
+  expect(globalThis.document.activeElement).toBe(null)
+})
+
+// Issue #488 narrows focus and focus_first to the first match; blur keeps
+// acting on every match, so focus inside the second match still ends.
+test("blur still blurs when the focused element sits inside the second of two matches (issue #488)", () => {
+  const root = makeRoot()
+  const query = makeFocusable({ owner: root })
+  const firstMenu = makeFocusable({ owner: root })
+  const secondMenu = makeFocusable({ owner: root, inside: [query] })
+  root.querySelectorAll = (sel) => (sel === "[role=menu]" ? [firstMenu, secondMenu] : [])
+  const controller = buildController(root)
+  query.focus()
+
+  fire(controller, { ops: [["blur", { to: "[role=menu]" }]] })
 
   expect(query.blurred).toBe(1)
   expect(globalThis.document.activeElement).toBe(null)
