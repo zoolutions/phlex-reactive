@@ -25,7 +25,14 @@ RSpec.describe "js.focus on the first match (issue #488)", type: :system do
     expect(page).to have_no_css("#ffm-fourth:focus")
   end
 
-  it "focus_first skips a hidden input and focuses the form's submit button" do
+  it "focus_first with an empty first match leaves focus where it was" do
+    find("[data-testid='to-panel']").send_keys(:down)
+
+    expect(page).to have_css("#ffm-to-panel:focus")
+    expect(page).to have_no_css("#ffm-later:focus")
+  end
+
+  it "focus_first skips hidden inputs and focuses the form's submit button" do
     find("[data-testid='to-form']").send_keys(:down)
 
     expect(page).to have_css("#ffm-submit:focus")

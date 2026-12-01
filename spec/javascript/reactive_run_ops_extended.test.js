@@ -383,6 +383,22 @@ test("focus_first with several matching containers focuses inside the first (iss
   expect(globalThis.document.activeElement).toBe(firstItem)
 })
 
+test("focus_first never falls through to a later match when the first holds nothing focusable (issue #488)", () => {
+  const root = makeRoot()
+  const emptyMenu = makeEl({ owner: root })
+  const secondMenu = makeEl({ owner: root })
+  const secondItem = makeEl({ owner: root })
+  emptyMenu.querySelectorAll = () => []
+  secondMenu.querySelectorAll = () => [secondItem]
+  root.querySelectorAll = (sel) => (sel === "[role=menu]" ? [emptyMenu, secondMenu] : [])
+  const controller = buildController(root)
+
+  fire(controller, { ops: [["focus_first", { to: "[role=menu]" }]] })
+
+  expect(secondItem.focused).toBe(0)
+  expect(globalThis.document.activeElement).toBe(null)
+})
+
 // Issue #446 defers a reply's focus ops past Turbo's stream focus restore. An
 // on_client op runs in no stream render, so it stays synchronous, in order.
 test("on_client focus ops never wait for a frame (issue #446)", () => {
