@@ -53,6 +53,18 @@ test("focus_first skips a hidden input and focuses the form's first real control
   expect(activeId()).toBe("send")
 })
 
+test("focus_first skips a disabled control that carries a tabindex", () => {
+  const controller = mount(`
+    <div id="toolbar">
+      <button type="button" id="off" disabled tabindex="0">Off</button>
+      <button type="button" id="on">On</button>
+    </div>`)
+
+  runOps(controller, [["focus_first", { to: "#toolbar" }]])
+
+  expect(activeId()).toBe("on")
+})
+
 test("focus_first with an empty first match focuses nothing, not a later match's descendant", () => {
   const controller = mount(`
     <button type="button" id="trigger">Open</button>

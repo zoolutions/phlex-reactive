@@ -2142,9 +2142,10 @@ function copyMedia(target, source) {
 // The first focusable descendant of `el`, in document order — the natural
 // keyboard target inside an opened menu/dialog. Covers the standard focusable
 // set; :not([tabindex="-1"]) drops explicitly-removed nodes, and a hidden
-// input (a form's token, issue #488) is never a target, tabindex or not.
-// Returns null when nothing inside is focusable (focus_first then no-ops).
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([type=hidden])'
+// input (a form's token, issue #488) or a disabled control is never a target,
+// tabindex or not. Returns null when nothing inside is focusable (focus_first
+// then no-ops).
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"]):not([type=hidden]):not([disabled])'
 function firstFocusable(el) {
   return el.querySelectorAll?.(FOCUSABLE)?.[0] ?? null
 }
