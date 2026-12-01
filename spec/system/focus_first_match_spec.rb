@@ -25,6 +25,12 @@ RSpec.describe "js.focus on the first match (issue #488)", type: :system do
     expect(page).to have_no_css("#ffm-fourth:focus")
   end
 
+  it "focus_first skips a hidden input and focuses the form's submit button" do
+    find("[data-testid='to-form']").send_keys(:down)
+
+    expect(page).to have_css("#ffm-submit:focus")
+  end
+
   it "still blurs an item focused inside the second matching menu" do
     page.execute_script("document.getElementById('ffm-fifth').focus()")
     expect(page).to have_css("#ffm-fifth:focus")

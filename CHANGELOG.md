@@ -73,7 +73,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   cannot take focus (a Rails `check_box`'s hidden twin, a hidden copy of a
   field, a `focus_first` container with nothing focusable inside) now focuses
   nothing where a later match used to win: name the element alone
-  (`js.focus("#todo_done")`).
+  (`js.focus("#todo_done")`). `js.focus_first` no longer picks a hidden input
+  either: a form whose first field is its authenticity token now focuses its
+  first real control instead of nothing.
 
 ## [0.19.0] - 2026-11-28
 
