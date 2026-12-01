@@ -6,6 +6,26 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-01
+
+### Fixed
+
+- **`js.focus` and `js.focus_first` act on the first match (#488).** The
+  client focused every match in turn, so with several matches the last one
+  kept focus (`focus_first`: the last match's first focusable descendant),
+  although the doc promised the first. Both now act on the first match only,
+  like `js.click`, on the client and in a reply's `js`. `js.blur` still acts
+  on every match: focus inside any of them ends. A selector whose first match
+  cannot take focus (a Rails `check_box`'s hidden twin, a hidden copy of a
+  field, a `focus_first` container with nothing focusable inside) now focuses
+  nothing where a later match used to win: name the element alone
+  (`js.focus("#todo_done")`). `js.focus_first` no longer picks a hidden input
+  or a disabled control either, even one with a `tabindex`: a form whose first
+  field is its authenticity token now focuses its first real control instead
+  of nothing.
+
+## [0.19.1] - 2026-11-30
+
 ### Added
 
 - **A click can wait for the page's pending debounced saves (#475).** A
@@ -64,19 +84,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the app set them. The fragment specs no longer compare the whole `Vary`
   list, so Rails 8.1.4.1 appending `Accept, X-Requested-With` does not fail
   them.
-- **`js.focus` and `js.focus_first` act on the first match (#488).** The
-  client focused every match in turn, so with several matches the last one
-  kept focus (`focus_first`: the last match's first focusable descendant),
-  although the doc promised the first. Both now act on the first match only,
-  like `js.click`, on the client and in a reply's `js`. `js.blur` still acts
-  on every match: focus inside any of them ends. A selector whose first match
-  cannot take focus (a Rails `check_box`'s hidden twin, a hidden copy of a
-  field, a `focus_first` container with nothing focusable inside) now focuses
-  nothing where a later match used to win: name the element alone
-  (`js.focus("#todo_done")`). `js.focus_first` no longer picks a hidden input
-  or a disabled control either, even one with a `tabindex`: a form whose first
-  field is its authenticity token now focuses its first real control instead
-  of nothing.
 
 ## [0.19.0] - 2026-11-28
 
@@ -4761,7 +4768,9 @@ room for dogfood fixes.
   scaffolds a reactive component (and an RSpec spec when the app uses RSpec),
   state-backed by default or record-backed with `--record`.
 
-[Unreleased]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.2...HEAD
+[0.19.2]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.1...v0.19.2
+[0.19.1]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/mhenrixon/phlex-reactive/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/mhenrixon/phlex-reactive/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/mhenrixon/phlex-reactive/compare/v0.16.14...v0.17.0
