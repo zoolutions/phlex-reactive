@@ -307,7 +307,12 @@ module Views
               ```
 
               The filter tokens are Stimulus's own (`enter`, `esc`, `space`, `up`,
-              `down`, a bare letter, …). A keyboard trigger isn't a click, so it gets
+              `down`, a bare letter, …), plus `delete` and `backspace` (#491), which
+              Stimulus's default key map lacks: the helper renders the bare event and
+              the client matches the filter, so `on(:pop, event: "keydown.backspace")`
+              or `on_client("keydown.backspace", ops, prevent: false)` on an input
+              runs on Backspace only, and every other key reaches the field. Such a
+              binding cannot take `once:`. A keyboard trigger isn't a click, so it gets
               **no** forced `type="button"`. Folding the key into `event:` keeps `key`
               free as an ordinary action-param name.
 
@@ -505,6 +510,32 @@ module Views
               span(**on(:remove_selected, shortcut: "delete"))   # remove the selected row
               span(**on_client(:keydown, js.hide("#preview"), shortcut: "mod+backspace"))
               ```
+
+              **Key sequences** (#491): two or three space-separated strokes, each a
+              chord by the rules above, run when pressed in order, each within
+              `within:` ms of the one before (default 1000).
+
+              ```ruby
+              div(**mix(reactive_root, on_client(:keydown, js.click("#items"), shortcut: "g i"))) do
+                a(id: "items", href: "/items") { "Items" }
+                span(**on(:settings, shortcut: { keys: "g s", within: 1500 }))
+              end
+              ```
+
+              Every stroke follows the rules above: a sequence does not start,
+              continue or fire while typing in a field (unless `in_editable: true`),
+              focus entering a field starts it over, and a stroke another handler
+              prevented starts it over (unless
+              `handled: true`). Only the completing stroke is prevented, so a
+              single-key shortcut on `g` still fires and does not cancel `g i`,
+              and the browser keeps a prefix chord it claims: start a sequence with
+              a plain letter. A lone modifier and a held key's repeats do not
+              count; another key starts over (`g g i` fires `g i`). One log of
+              strokes serves the whole page; it starts over after a completed
+              sequence (of `g i` and `g i x`, only `g i` can fire), on a Turbo
+              render and on window blur. Strokes pressed before the root connects
+              do not count and on their own do not wake a dormant root. A fourth stroke,
+              `within:` on a single chord and `once:` raise.
             MD
           end
         end

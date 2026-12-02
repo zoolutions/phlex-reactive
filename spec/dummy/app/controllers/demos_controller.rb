@@ -59,6 +59,11 @@ class DemosController < ActionController::Base
     render_component ShortcutListComponent.new
   end
 
+  # Issue #491: the g n sequence follows a Turbo link to the next page.
+  def shortcut_sequences
+    render_component ShortcutSequenceComponent.new(page: params[:page].to_i)
+  end
+
   # Issue #274 + #276: a dormant reactive_lazy(on:) event shell as the page's
   # only reactive root — no client until the panel opens, then one request.
   def dormant_lazy
