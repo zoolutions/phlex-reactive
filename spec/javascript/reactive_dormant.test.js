@@ -341,6 +341,48 @@ test("a live binding the replay did not run is not swallowed", async () => {
   expect(seen).toEqual(["save", "save"])
 })
 
+// Issue #491: early.js queues only the descriptors whose records fire (a bare
+// keydown's backspace record misses Enter), but Stimulus calls runOps once per
+// runOps token that hears the key. The replay covers every such live call.
+test("a waking key replayed once is not run again by a sibling runOps descriptor that also hears it", async () => {
+  const records = `${JSON.stringify({ on: "keydown.enter", ops: [["toggle_class", { to: "@root", classes: ["open"] }]] })} ${JSON.stringify({ on: "keydown.backspace", ops: [] })}`
+  const root = await mount(`
+    <div id="menu" data-reactive-dormant="reactive">
+      <input data-action="keydown.enter->reactive#runOps keydown->reactive#runOps" data-reactive-ops-param='${records}'>
+    </div>`)
+  const input = root.querySelector("input")
+  const event = new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+  input.dispatchEvent(event)
+  const controller = realConnect(root)
+  expect(root.classList.contains("open")).toBe(true)
+
+  // Stimulus now calls runOps for both tokens with the original event.
+  Object.defineProperty(event, "currentTarget", { value: input, configurable: true })
+  Object.defineProperty(event, "params", { value: { ops: input.getAttribute("data-reactive-ops-param") }, configurable: true })
+  controller.runOps(event)
+  controller.runOps(event)
+  expect(root.classList.contains("open")).toBe(true)
+})
+
+test("the same for a window-bound Escape beside a window delete/backspace record", async () => {
+  const records = `${JSON.stringify({ on: "keydown.esc", window: true, ops: [["toggle_class", { to: "@root", classes: ["open"] }]] })} ${JSON.stringify({ on: "keydown.backspace", window: true, ops: [] })}`
+  const root = await mount(`
+    <div id="menu" data-reactive-dormant="reactive">
+      <span data-action="keydown.esc@window->reactive#runOps keydown@window->reactive#runOps" data-reactive-ops-param='${records}'></span>
+    </div>`)
+  const span = root.querySelector("span")
+  const event = new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+  document.body.dispatchEvent(event)
+  const controller = realConnect(root)
+  expect(root.classList.contains("open")).toBe(true)
+
+  Object.defineProperty(event, "currentTarget", { value: window, configurable: true })
+  Object.defineProperty(event, "params", { value: { ops: span.getAttribute("data-reactive-ops-param") }, configurable: true })
+  controller.runOps(event)
+  controller.runOps(event)
+  expect(root.classList.contains("open")).toBe(true)
+})
+
 test("the same goes for an on_client trigger", async () => {
   const root = await mount(`
     <div id="menu" data-reactive-dormant="reactive">

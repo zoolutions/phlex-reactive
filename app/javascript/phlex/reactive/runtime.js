@@ -3784,6 +3784,8 @@ export default class extends Controller {
     const tokens = (el.getAttribute("data-action") ?? "").split(/\s+/)
     // A window-bound entry belongs to this root, not to `el` (issue #303).
     const owner = win ? this.element : el
+    const method = win ? "@runOps" : "runOps"
+    let ranOps = false
     for (const desc of descs) {
       if (!tokens.includes(desc.token)) continue
       if (desc.filter && !keyFilterMatches(desc.filter, event, keyMappings)) continue
@@ -3795,9 +3797,31 @@ export default class extends Controller {
       // The original may still be propagating (issue #274): its live arrival at
       // `el` — or at the window, for a window-bound entry — must not run this
       // binding again (earlyOnceSwallows).
-      markEarlyReplay(event, owner, win ? `@${desc.method}` : desc.method)
-      if (desc.method === "runOps") this.runOps(replay)
-      else this.dispatch(replay)
+      if (desc.method === "runOps") {
+        ranOps = true
+        this.runOps(replay)
+      } else {
+        markEarlyReplay(event, owner, win ? "@dispatch" : "dispatch")
+        this.dispatch(replay)
+      }
+    }
+    // One runOps runs every record the event fires, so a replay stands for
+    // every live runOps call on `el`: one per runOps token Stimulus hears it on
+    // — key filter matched under the app's key mappings — not one per queued
+    // descriptor. early.js leaves out a descriptor whose records all miss (a
+    // bare keydown's delete/backspace record on Enter, issue #491; a within:
+    // miss, #442) that Stimulus still calls.
+    if (ranOps) {
+      for (const token of tokens) {
+        const match = /^(?:(key(?:down|up|press))(?:\.([\w+]+))?|([^@>]+))(@window)?->reactive#runOps/.exec(token)
+        if (
+          match &&
+          (match[1] ?? match[3]) === event.type &&
+          !!match[4] === !!win &&
+          (!match[2] || keyFilterMatches(match[2], event, keyMappings))
+        )
+          markEarlyReplay(event, owner, method)
+      }
     }
   }
 

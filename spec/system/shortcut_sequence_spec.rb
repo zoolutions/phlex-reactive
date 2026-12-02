@@ -44,6 +44,17 @@ RSpec.describe "Key sequences and element-bound delete/backspace (issue #491)", 
     expect(next_clicks).to eq(0)
   end
 
+  it "counts a key another handler stopped: g, x (stopped), n does not follow the link" do
+    # A document capture listener stops x before the bare window binding hears it.
+    page.execute_script(<<~JS)
+      document.addEventListener("keydown", (e) => { if (e.key === "x") e.stopPropagation() }, true)
+    JS
+    find("body").send_keys("g", "x", "n")
+
+    expect(page).to have_no_css("[data-testid='page']", text: "Page 2", wait: 0.5)
+    expect(next_clicks).to eq(0)
+  end
+
   it "does not run the sequence while typing in a field" do
     chips = find("[data-testid='chips']")
     chips.click

@@ -852,11 +852,11 @@ test("listens for trigger types of roots added after start (MutationObserver)", 
 // prevents for a shortcut as a shortcut's (issue #429); 1,746 B since a
 // prevent: false trigger keeps its native default before connect (issue #433);
 // 1,875 B since a within: miss is neither queued nor prevented (issue #442);
-// 1,997 B since a delete/backspace filter on a bare descriptor is matched and a
+// 2,001 B since a delete/backspace filter on a bare descriptor is matched and a
 // key sequence is not queued (issue #491).
-test("early.min.js gzips to at most 1,997 bytes", () => {
+test("early.min.js gzips to at most 2,001 bytes", () => {
   const built = readFileSync(join(import.meta.dir, "../../app/javascript/phlex/reactive/early.min.js"))
-  expect(gzipSync(built, { level: 9 }).length).toBeLessThanOrEqual(1997)
+  expect(gzipSync(built, { level: 9 }).length).toBeLessThanOrEqual(2001)
 })
 
 // --- reactive_controller.js: connect() marks, announces and drains ------------
@@ -1251,6 +1251,15 @@ test("an on_client record on a dotted custom event is still queued and prevented
   const event = fire(root.querySelector("#t"), "panel.opened")
 
   expect(event.defaultPrevented).toBe(true)
+  expect(state().queue).toHaveLength(1)
+})
+
+test("a custom event named like a key event (keyword.backspace) is recorded by its whole name", async () => {
+  const root = await mount(
+    `<div id="p" data-controller="reactive"><div id="t" data-action="keyword.backspace->reactive#runOps" data-reactive-ops-param='${JSON.stringify({ on: "keyword.backspace", ops: [] })}'></div></div>`,
+  )
+  fire(root.querySelector("#t"), "keyword.backspace")
+
   expect(state().queue).toHaveLength(1)
 })
 

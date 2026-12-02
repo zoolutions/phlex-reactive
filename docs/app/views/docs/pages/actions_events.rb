@@ -533,7 +533,7 @@ module Views
               strokes serves the whole page; it starts over after a completed
               sequence (of `g i` and `g i x`, only `g i` can fire), on a Turbo
               render and on window blur. Strokes pressed before the root connects
-              do not count and do not wake a dormant root. A fourth stroke,
+              do not count and on their own do not wake a dormant root. A fourth stroke,
               `within:` on a single chord and `once:` raise.
             MD
           end

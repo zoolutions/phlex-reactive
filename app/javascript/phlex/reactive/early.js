@@ -59,7 +59,7 @@ const state = (globalThis[KEY] ??= { queue: [], connected: new WeakSet() })
 // on a key event (`keydown.enter`); otherwise it is part of the event name
 // (`panel.opened`).
 function parseDescriptor(token) {
-  const match = /^(?:(key\w+)\.([\w+]+)|([^@>]+))(@window)?->reactive#(dispatch|runOps)(?::!?\w+)*$/.exec(token)
+  const match = /^(?:(key(?:down|up|press))\.([\w+]+)|([^@>]+))(@window)?->reactive#(dispatch|runOps)(?::!?\w+)*$/.exec(token)
   return match ? [{ token, type: match[1] ?? match[3], filter: match[2], win: !!match[4], method: match[5] }] : []
 }
 

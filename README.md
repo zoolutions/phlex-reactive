@@ -1194,7 +1194,7 @@ end
   window loses focus. So of `g i` and `g i x` on one page, only `g i` can fire.
 - A sequence binds a bare `keydown@window`, like `delete`, and is not recorded
   by `phlex/reactive/early`: strokes pressed before the root connects do not
-  count, and they do not wake a dormant root.
+  count, and on their own they do not wake a dormant root.
 
 `once: true` on a shortcut unbinds the Stimulus descriptor after its first
 firing, and a press inside a field counts: the guard leaves the chord to the
