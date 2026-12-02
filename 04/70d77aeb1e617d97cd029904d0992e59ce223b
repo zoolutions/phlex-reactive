@@ -1,0 +1,19 @@
+spec/dummy/app/components/focus_first_match_component.rb
+  s_7e45c40f5962b6::t_7cf04869594e47 1-35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0470d77aeb1e617d97cd029904d0992e59ce223b",
+  "prompts": {},
+  "sessions": {
+    "s_7e45c40f5962b6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "31f71cf7-a26c-46d1-b2dd-2ccfcfc2ad7b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
