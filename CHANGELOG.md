@@ -6,6 +6,49 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`reactive_listnav(highlight: :first)` (#492).** The first navigable option
+  stays highlighted whenever none is — at connect, after a `reactive_filter`
+  pass, after a morph or a stream into the root — so "type, Enter" opens the
+  top match. A highlight moved with the arrows survives while its option is
+  visible; a changed query, or a morph that re-renders the options, puts it
+  back on the first. Home/End move it while the query is empty
+  (`ctrl+Home`/`ctrl+End` always), `meta`/`ctrl`+Enter clicks the option with
+  that modifier held (a link opens as a modified click does), and Escape is
+  not bound. The highlight is announced: the option gets `aria-selected="true"`
+  (one it already carries from the server is left alone) and the input's
+  `aria-activedescendant` names its id (generated when missing). Combining it
+  with `focus: true`, or any other value, raises. Without it the markup and
+  the ARIA are unchanged.
+
+### Changed
+
+- **perf: the listnav keypress and the filter keystroke cost a little more
+  (#492).** Skipping options under a hidden ancestor, clearing the highlight
+  from every option, and probing for a `highlight: :first` input add ~5 µs to
+  an Arrow key and a keystroke over 200 options, and ~2–10 µs to a filter
+  root's connect (happy-dom, `rake bench:client`, which gains a listnav bench
+  and a filter-root connect shape). See the performance page.
+
+### Fixed
+
+- **Listnav skips options under a hidden ancestor (#492).** An option counts
+  only when no ancestor up to the root is `hidden`, so the arrows no longer
+  walk into, and Enter no longer activates, an option in a group a
+  `reactive_show` hid.
+- **A stream into a client-only root re-runs its client bindings (#492).** A
+  root without a token had no listener for a stream rendered into it, so its
+  `reactive_filter`, show bindings and listnav highlight went stale until the
+  next morph or keystroke.
+- **Listnav ignores a key an IME is composing with (#492).** Its Enter commits
+  the composition; it no longer picks an option or adds a tag.
+- **One listnav highlight at a time (#492).** Moving the highlight clears it
+  from every option the selector matches, so an option highlighted, hidden
+  and shown again no longer comes back as a second highlight. Under
+  `highlight: :first` a tag picked without a `reactive_filter` moves the
+  highlight on too.
+
 ## [0.19.3] - 2026-12-02
 
 ### Added

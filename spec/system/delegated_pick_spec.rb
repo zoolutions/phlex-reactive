@@ -83,6 +83,24 @@ RSpec.describe "One delegated binding for a pickable list (issue #442)", type: :
     expect(page.evaluate_script("window.__picked")).to eq([{ "id" => "2", "value" => "south", "text" => "South" }])
   end
 
+  # Issue #492: the listnav writes ARIA only under highlight: :first, so the
+  # pick list's own aria-selected mark outlives the next arrow and Escape.
+  it "keeps the picked row's aria-selected while the arrows move on" do
+    query = find("[data-testid='item-query']")
+    query.send_keys(:down, :down, :enter)
+    expect(page).to have_css("[data-testid='item-2'][aria-selected='true']")
+
+    query.send_keys(:down)
+    expect(page).to have_css("[data-testid='item-3'][data-reactive-highlighted]")
+    query.send_keys(:escape)
+    expect(page).to have_no_css("[role=option][data-reactive-highlighted]")
+
+    expect(page).to have_css("[role=option][aria-selected='true']", count: 1)
+    expect(page).to have_css("[data-testid='item-2'][aria-selected='true']")
+    expect(query["aria-activedescendant"]).to be_nil
+    expect(item_value).to eq("south")
+  end
+
   # Before the root connects (a lazily loaded controller, issue #273):
   # phlex/reactive/early queues a click on a row and replays it onto that row,
   # and leaves a click outside every row alone — the list's link navigates.

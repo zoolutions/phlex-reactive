@@ -294,6 +294,24 @@ module Phlex
           "keydown.end->reactive#listnavLast"
         ].freeze
 
+        # highlight: :first (issue #492): the arrows, Enter with or without
+        # meta/ctrl held (Stimulus compares all four modifiers, so each is its
+        # own filter; a held one opens a link option as a modified click does),
+        # and Home/End with or without ctrl (the client lets a plain one move
+        # the caret while the query is filled). No Escape: the highlight stays,
+        # and closing is the caller's own binding.
+        LISTNAV_HIGHLIGHT_ACTIONS = [
+          "keydown.down->reactive#listnavNext",
+          "keydown.up->reactive#listnavPrev",
+          "keydown.enter->reactive#listnavPick",
+          "keydown.meta+enter->reactive#listnavPick",
+          "keydown.ctrl+enter->reactive#listnavPick",
+          "keydown.home->reactive#listnavFirst",
+          "keydown.ctrl+home->reactive#listnavFirst",
+          "keydown.end->reactive#listnavLast",
+          "keydown.ctrl+end->reactive#listnavLast"
+        ].freeze
+
         # Event modifiers (issue #80) — window:, once:, outside:, throttle: are
         # RESERVED keyword names on on() (no longer usable as free action params):
         #
@@ -944,14 +962,30 @@ module Phlex
         # Escape is yours to bind (on_client("keydown.esc", ...) composes via mix):
         #
         #   ul(role: "menu", **mix(reactive_listnav(focus: true), data: { testid: "menu" }))
-        def reactive_listnav(option_selector = nil, focus: false)
+        #
+        # `highlight: :first` (issue #492) keeps the first visible option
+        # highlighted whenever none is — at connect, after a filter pass, after
+        # a morph or a stream into the root — so "type, Enter" picks the top
+        # match. A highlight the user moved stays while its option is visible; a
+        # changed query (or a morph that re-renders the options) puts it back on
+        # the first. Home/End move it while the query is empty (ctrl+Home/End
+        # always), meta/ctrl+Enter activates the option with that modifier
+        # held, and Escape is not bound. The highlight is announced
+        # (aria-selected on the option, aria-activedescendant on the input):
+        #
+        #   input(name: "q", role: "combobox", **reactive_listnav(highlight: :first))
+        def reactive_listnav(option_selector = nil, focus: false, highlight: nil)
+          highlight = listnav_highlight!(highlight, focus)
           option_selector ||= focus ? "[role=menuitem]" : "[role=option]"
+          actions = LISTNAV_FOCUS_ACTIONS if focus
+          actions ||= highlight ? LISTNAV_HIGHLIGHT_ACTIONS : LISTNAV_ACTIONS
           data = {
-            action: (focus ? LISTNAV_FOCUS_ACTIONS : LISTNAV_ACTIONS).join(" "),
+            action: actions.join(" "),
             reactive_listnav_option_param: filter_selector!(:selector, option_selector)
           }
           # STRING "true" — Phlex renders a boolean true as a valueless attribute.
           data[:reactive_listnav_focus_param] = "true" if focus
+          data[:reactive_listnav_highlight_param] = "first" if highlight
           { data: }
         end
 
@@ -1615,6 +1649,20 @@ module Phlex
 
           raise ArgumentError,
             "reactive_filter match: must be one of #{FILTER_MATCH_MODES.join(", ")}, got #{match.inspect}"
+        end
+
+        # reactive_listnav's highlight: (issue #492): nil, or :first as a Symbol
+        # or a String. Anything else raises at render, and so does :first with
+        # focus: true — roving focus moves real focus, it has no highlight.
+        def listnav_highlight!(highlight, focus)
+          return nil if highlight.nil?
+
+          unless (highlight.is_a?(Symbol) || highlight.is_a?(String)) && highlight.to_sym == :first
+            raise ArgumentError, "reactive_listnav highlight: must be :first, got #{highlight.inspect}"
+          end
+          raise ArgumentError, "reactive_listnav highlight: :first cannot combine with focus: true" if focus
+
+          :first
         end
 
         # A reactive_filter/reactive_listnav selector, validated non-blank and

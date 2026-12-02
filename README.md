@@ -708,7 +708,7 @@ Use in controllers: `render turbo_stream: Counter.replace(counter)`.
 | `reactive_persist(key:, ttl: 7.days)` | **Client-only drafts**: spread on the **root** (once) and the generic controller keeps a `localStorage` draft of every **owned** control — debounced write on `input`, immediate on `change`, flushed on disconnect, restored into **blank** controls on the next connect (`restore: :always` lets the draft win), cleared by a successful Turbo submit / `ttl` / `js.persist_clear`. Never hidden/file/password; `reactive_persist_skip` opts a control out; `fields:` narrows; `storage: :session` keeps the draft in this tab's `sessionStorage` instead. See [Client-only drafts](#client-only-drafts-reactive_persist). |
 | `js.persist_state(step: 2)` / `js.persist_clear` | The draft ops (actor-only): merge a flat state bag into the draft (restored as `data-reactive-persist-state` + the `reactive:persist-restored` event) / forget the draft. |
 | `reactive_filter(:field, option: nil, group: nil, empty: nil, match: :substring, fold: false)` | **Client-side option filtering** for a preloaded combobox: spread onto the root and name the **field** that drives it — `reactive_filter(:q)` compiles `:q` to `[name="q"]` (scope-aware) and typing shows/hides the options by their `data-reactive-filter-text` haystack, **zero round trips**. `option:` defaults to `[role=option]`; optional `group:` collapses an all-hidden group header; `empty:` reveals a no-matches node. `match:` is where the query must sit in the haystack — `:substring` (anywhere, the default), `:prefix` (at its start) or `:word_start` (at the start of any word); `fold: true` strips accents (combining marks) on both sides (`"zur"` finds Zürich). `input:` is the escape hatch — a raw CSS selector for a **name-less** driving input (`input: "#tags_query"`), the form-builder case. See [Client-side option filtering](#client-side-option-filtering-reactive_filter). |
-| `reactive_listnav("[role=option]")` | The **standalone** combobox keyboard wiring (Arrow/Enter/Escape) for an input that fires **no action** — the preload-and-filter case. Same behavior as `on(…, listnav:)`, minus the POST. `reactive_listnav(focus: true)` is the **roving-focus** variant for a `role="menu"` container: Arrow Down/Up move real focus among `[role=menuitem]` (wrapping), Home/End jump to the edges; Enter/Space stay native and Escape is yours to bind. |
+| `reactive_listnav("[role=option]")` | The **standalone** combobox keyboard wiring (Arrow/Enter/Escape) for an input that fires **no action** — the preload-and-filter case. Same behavior as `on(…, listnav:)`, minus the POST. `reactive_listnav(focus: true)` is the **roving-focus** variant for a `role="menu"` container: Arrow Down/Up move real focus among `[role=menuitem]` (wrapping), Home/End jump to the edges; Enter/Space stay native and Escape is yours to bind. `reactive_listnav(highlight: :first)` keeps the first visible option highlighted (type, Enter), adds Home/End and a modified Enter, and leaves Escape to you. |
 | `reactive_tags(:tags)` | **Tag-chip input** (the combobox/tags widget): spread onto the root and name the hidden field that stores the **comma-joined** value — the client maintains that field + the chip list entirely client-side (form state, zero round trips), rebuilding chips from your server-owned `<template>`. Composes with `reactive_filter` (type to narrow) and `reactive_listnav` (Enter picks the highlighted option). `name:` is the escape hatch — a **verbatim** wire name (`name: "user[tags]"`, never re-scoped), the form-builder case. See [Tag-chip input](#tag-chip-input-reactive_tags). |
 | `reactive_tags_add` / `reactive_tags_option(tag)` / `reactive_tags_remove(tag)` | The tags triggers, all **client-only**: `reactive_tags_add` on the query input adds the typed text on Enter (mix it **after** `reactive_listnav`; Enter never submits the enclosing form); `reactive_tags_option` makes a preloaded suggestion add its declared tag on click; `reactive_tags_remove` is a chip's remove button (no arg inside the template — the client fills the tag per chip). |
 | `reactive_compute :name, inputs: { title: :string, qty: :number }, outputs:` | **Typed** inputs: a `:string` reaches the JS reducer raw, a `:number` is coerced through `Number`, a `:boolean` is a checkbox's checked state. The array form (`inputs: %i[a b]`) stays all-numeric; the **permit-style** form (`inputs: [:qty, title: :string]`) mixes both — bare symbols default `:number`, a trailing hash types the exceptions. `outputs:` is the field allowlist; a reducer-result key also paints any owned `reactive_text` node by presence and any `mirror:` id, so an `outputs:` entry that exists only to reach a text node is redundant (harmless — a widening). |
@@ -2944,6 +2944,58 @@ Enter **clicks the highlighted option** — so selection runs through its normal
 `on(:select)` reactive action (signed, default-deny, authorized like any other);
 Escape clears the highlight. Only the highlight is client-side — the selection
 stays a real signed action, and the highlight is never shipped as trusted state.
+
+An option counts only while it **and every ancestor up to the root** are
+visible: an option in a group a `reactive_show` (or anything else) has
+`hidden` is skipped by the arrows and never picked by Enter. A key an IME is
+composing with (its Enter commits the composition) is never a listnav key:
+not the arrows, not Enter, not Escape.
+
+**Highlight the first option — `highlight: :first`.** A results list is
+expected to open its top match on "type, Enter". Opt in and the first
+navigable option stays highlighted whenever none is — at connect, after every
+`reactive_filter` pass, and after a morph or a stream changed the root:
+
+```ruby
+input(name: "q", role: "combobox", **reactive_listnav(highlight: :first))
+```
+
+- A highlight the user moved with the arrows stays while its option is
+  visible. The query **value** having changed sends it back to the first
+  option at the next sync — the `reactive_filter` pass on that keystroke, or
+  the morph or stream a server search answers with (a bare `reactive_listnav`
+  does not listen to the input itself) — and so does a morph that re-renders
+  the options (the server's render does not carry the client's highlight).
+- The highlight is announced to assistive technology: the option gets
+  `aria-selected="true"` and the input's `aria-activedescendant` names its id
+  (an id is generated when the option has none); both go with the highlight.
+  In this mode the listnav owns `aria-selected` on the options: an option the
+  server rendered with `aria-selected` keeps it, but a list that marks its
+  **picked** option `aria-selected` from a client op (the pick-list recipe
+  above) should mark it another way. Without `highlight:` no ARIA is written
+  or removed.
+- Home/End move the highlight to the first/last option **while the query is
+  empty**, and move the caret in a filled field; `ctrl+Home`/`ctrl+End` always
+  move the highlight.
+- `meta+Enter`/`ctrl+Enter` activate the highlighted option with that modifier
+  held (a synthetic modified click), so a link option opens the way a
+  modified click opens it. A button option ignores the modifier.
+- Escape is not bound: the highlight stays, and closing the list is your own
+  binding.
+- An automatic highlight never scrolls; only a key move scrolls the option
+  into view.
+- A list revealed on the client (a `reactive_show` or `js.show` un-hiding
+  the root or the options' group) is not re-highlighted by the reveal itself:
+  the next sync or key move highlights it, and Enter picks the first visible
+  option meanwhile.
+
+It is opt-in because a search box whose Enter submits a form would otherwise
+start activating options. With `reactive_tags_add` on the same input, Enter
+always adds the highlighted suggestion; typed text that matches a suggestion
+can no longer be added as free text, so leave `highlight:` off a tag input
+that takes new tags. Without `highlight:` the markup is unchanged.
+`highlight: :first` with `focus: true` raises (roving focus has no highlight),
+and so does any other value.
 
 ### Client-side option filtering (`reactive_filter`)
 

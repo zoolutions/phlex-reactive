@@ -614,6 +614,7 @@ test("a feature receives the core handle on connect and on disconnect", async ()
     "reseed",
     "served",
     "setValue",
+    "syncListnav",
     "text",
   ])
   expect(events).toEqual([{ n: 1 }])

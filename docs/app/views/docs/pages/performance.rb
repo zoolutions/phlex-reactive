@@ -369,7 +369,7 @@ module Views
               rake bench           # the micro-benchmark suite (alias for bench:micro)
               rake bench:micro     # render, reactive_token, verify/sign, coerce_params — isolates each method
               rake bench:request   # end-to-end POST /reactive/actions through the full Rack stack
-              rake bench:client    # the client hot paths (extractToken, collectFields, recompute, runOps, connect, debounced input) via bun
+              rake bench:client    # the client hot paths (extractToken, collectFields, recompute, runOps, connect, debounced input, listnav) via bun
               rake bench:one[render]  # a single micro-bench by name
             SHELL
             DocsUI::Prose() do
@@ -985,7 +985,10 @@ module Views
                 plain ' over 2,000 roots (a lifecycle-cycle cost, not connect alone: what every root '
                 plain 'pays once, and the one place a feature module adds work per root, issue #275), and '
                 plain '1,000 debounced keystrokes on one field (each re-arms the timer the page-wide '
-                plain 'pending-debounce count tracks, issue #475). '
+                plain 'pending-debounce count tracks, issue #475), and the listnav over 200 filtered '
+                plain 'options: an Arrow key and a filter keystroke, plain and with '
+                code { 'highlight: :first' }
+                plain ' (issue #492). '
                 plain 'All are driven through the '
                 strong { "controller's public surface" }
                 plain ' ('
@@ -994,6 +997,8 @@ module Views
                 code { 'recompute()' }
                 plain ' / '
                 code { 'connect()' }
+                plain ' / '
+                code { 'listnavNext()' }
                 plain ') — no test-only export is added to the shipped controller.'
               end
               h3 { 'How to read these — two different kinds of number' }
@@ -1066,6 +1071,18 @@ module Views
                   code { 'collectFields' }
                   plain ' runs once per dispatch, so this is dominated by the dispatch overhead and the '
                   plain 'fast path does not move it out of noise.'
+                end
+                li do
+                  strong { 'engine-relative. ' }
+                  plain 'The listnav over 200 filtered options (issue #492): an Arrow key ~68 µs, a filter '
+                  plain 'keystroke ~90 µs over happy-dom, up from ~63 µs and ~85 µs: the keypress now skips '
+                  plain 'options under a hidden ancestor and clears the highlight from every option, and '
+                  plain 'each keystroke probes once for a '
+                  code { 'highlight: :first' }
+                  plain ' input. With one, a keystroke also re-syncs the highlight (~180–200 µs, about one '
+                  plain 'key move more). A plain filter root pays the same probe at connect: 2,000 of them '
+                  plain 'connect and disconnect in ~59–78 ms, up from ~51–57 ms. Per-keystroke and per-root '
+                  plain 'costs, method-level, measured on a loaded machine.'
                 end
                 li do
                   strong { 'engine-relative. ' }

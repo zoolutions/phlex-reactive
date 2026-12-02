@@ -73,4 +73,94 @@ RSpec.describe "Combobox keyboard navigation (client-side listnav)", type: :syst
     query.send_keys(:enter)
     expect(page).to have_no_css("[data-testid='combobox-selection']")
   end
+
+  # Issue #492: reactive_listnav(highlight: :first) over a filtered list of links.
+  describe "highlight: :first" do
+    before { DemosController::LINK_PICKER_VISITS.clear }
+
+    def visits = DemosController::LINK_PICKER_VISITS.to_a
+
+    def highlighted = find("[role=option][data-reactive-highlighted]")
+
+    it "highlights the first option from connect and announces it" do
+      visit "/link_picker"
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Apple")
+
+      query = find("[data-testid='link-query']")
+      expect(query["aria-activedescendant"]).to eq(highlighted[:id])
+      expect(highlighted["aria-selected"]).to eq("true")
+    end
+
+    it "follows the first match once when Enter is pressed after typing" do
+      visit "/link_picker"
+      query = find("[data-testid='link-query']")
+      query.send_keys("ch")
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Cherry")
+
+      query.send_keys(:enter)
+
+      expect(page).to have_css("[data-testid='visited']", text: "Visited cherry")
+      expect(page).to have_current_path("/link_picker/visit/cherry")
+      expect(visits).to eq(["cherry"])
+    end
+
+    it "follows the option the arrows chose" do
+      visit "/link_picker"
+      query = find("[data-testid='link-query']")
+      query.send_keys("ap")
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Apple")
+
+      query.send_keys(:down)
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Apricot")
+      query.send_keys(:enter)
+
+      expect(page).to have_css("[data-testid='visited']", text: "Visited apricot")
+      expect(visits).to eq(["apricot"])
+    end
+
+    it "keeps one aria-selected on the page Back restores from the cache" do
+      visit "/link_picker"
+      query = find("[data-testid='link-query']")
+      query.send_keys("ch")
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Cherry")
+      query.send_keys(:enter)
+      expect(page).to have_css("[data-testid='visited']", text: "Visited cherry")
+
+      page.go_back
+      query = find("[data-testid='link-query']")
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Cherry")
+      query.set("")
+
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Apple")
+      expect(page).to have_css("[role=option][aria-selected='true']", count: 1)
+      expect(find("[role=option][aria-selected='true']").text).to eq("Apple")
+    end
+
+    it "clicks the option with meta held on meta+Enter, once" do
+      visit "/link_picker"
+      query = find("[data-testid='link-query']")
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Apple")
+      page.execute_script(<<~JS)
+        window.__clicks = []
+        document.addEventListener("click", (e) => { window.__clicks.push([e.target.textContent, e.metaKey]); e.preventDefault() }, true)
+      JS
+
+      query.send_keys(%i[meta enter])
+
+      expect(page).to have_current_path("/link_picker")
+      expect(page.evaluate_script("window.__clicks")).to eq([["Apple", true]])
+      expect(visits).to be_empty
+    end
+
+    it "moves to the edges with Home/End while the query is empty" do
+      visit "/link_picker"
+      query = find("[data-testid='link-query']")
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", text: "Apple")
+
+      query.send_keys(:end)
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Cherry")
+      query.send_keys(:home)
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Apple")
+    end
+  end
 end

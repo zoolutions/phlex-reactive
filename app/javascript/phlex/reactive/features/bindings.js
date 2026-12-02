@@ -39,6 +39,18 @@ function ctx(controller, core) {
   if (!c) {
     contexts.set(controller, (c = { root: controller.element, core, nestedIndex: 0 }))
     if (c.root) rootContexts.set(c.root, c)
+    // reactive_listnav(highlight: :first) catching up (issue #492): once per
+    // task, however many passes ask (a morph runs every seed once per element
+    // it touched), and read live, so a trigger a morph brings counts too.
+    let queued
+    c.listnav = () => {
+      if (queued) return
+      queued = true
+      queueMicrotask(() => {
+        queued = false
+        if (contexts.get(controller) === c) c.core.syncListnav()
+      })
+    }
   }
   return c
 }
@@ -180,7 +192,11 @@ export function connect(controller, core) {
     // server re-rendered every option visible).
     if (!filtering && (filtering = filterEnabled(c))) {
       listen(c, "input", (event) => filterInputEvent(c, event) && syncFilter(c))
-      seed(c, () => syncFilter(c))
+      // c.listnav here too: syncFilter returns before it when its input is missing.
+      seed(c, () => {
+        syncFilter(c)
+        c.listnav()
+      })
     }
 
     // Tag-chip input (issue #203) — ONLY when the root names the hidden value
@@ -209,6 +225,14 @@ export function connect(controller, core) {
     }
   })()
 
+  // reactive_listnav(highlight: :first) (issue #492): its first visible
+  // option is highlighted at connect, after a morph and after a stream into
+  // the root, not only after a filter or tags pass. Every root's: a morph or a
+  // stream can bring the root's first such input. Once per task (c.listnav),
+  // after whatever filter and tags passes ran in it. A filter root's own seed
+  // asks already, so it needs no second morph listener.
+  if (!filtering) seed(c, c.listnav)
+
   // Editable text (issue #351). Delegated keys, paste and drop on the root,
   // whether or not it owns an editable yet: a stream can append the first one
   // into a root whose bindings connected for another marker (each handler
@@ -216,6 +240,16 @@ export function connect(controller, core) {
   listen(c, "keydown", (event) => editableKey(c, event))
   listen(c, "paste drop", (event) => editablePaste(c, event))
   listen(c, "input", (event) => editableEmptied(c, event))
+
+  // A stream that rendered into the root (issue #356) re-runs the seeds and
+  // wires what it brought. The runtime does that for a token root and a lazy
+  // shell (its root listener calls reseed; the shell markers below are the
+  // runtime's deferNeeded); a client-only root has no such listener, so
+  // without this its filter, show bindings and listnav highlight (issue #492)
+  // would go stale under a stream.
+  if (["token-value", "defer-token", "defer-src", "lazy-on", "lazy-visible"].every((m) => c.root.getAttribute?.(`data-reactive-${m}`) == null)) {
+    listen(c, "reactive:streamed", () => reseed(controller))
+  }
 }
 
 // Whether `root` holds a shared field this root's bindings read (issue #440).
@@ -1080,7 +1114,9 @@ function filterMatches(mode, haystack, query) {
 // when absent), with diacritics folded on both sides under
 // data-reactive-filter-fold, collapse any group whose every contained option
 // is hidden, and reveal the empty target at 0 visible. A filtered-out option
-// also loses its listnav highlight so Enter can never pick an invisible row.
+// also loses its listnav highlight so Enter can never pick an invisible row,
+// and a highlight: :first listnav catches up (issue #492): the first visible
+// option takes the highlight, and its ARIA goes with it.
 // No owned input → leave visibility ALONE — a binding that can't resolve
 // must never break or blank the page (client-side default-deny). All
 // selectors resolve within this root, skipping nested reactive roots'
@@ -1139,6 +1175,7 @@ function syncFilter(c) {
       if (owns(el)) el.hidden = visible > 0
     }
   }
+  c.listnav()
 }
 
 // Whether this root declares a tag-chip binding (issue #203) — the connect()
@@ -1300,6 +1337,7 @@ function tagsMarkOptions(c, tags, owns) {
     }
   }
   if (filterEnabled(c)) syncFilter(c)
+  c.listnav()
 }
 
 // A fresh index per nested-row add (issue #208) — strictly monotonic and

@@ -248,6 +248,19 @@ export { registerReactiveStreamRender as registerReactiveDismiss, registerReacti
 // the new content needs, in both entries.
 const STREAMED = "reactive:streamed"
 
+// --- reactive_listnav highlight mode (issue #492) ---
+// Per trigger, the query its last sync saw (a changed one puts a highlight:
+// :first highlight back on the first option), and the counter for an option
+// id aria-activedescendant can name.
+const listnavQueries = new WeakMap()
+let listnavIds = 0
+
+// A keydown an IME is composing with (its Enter commits the composition, its
+// arrows move among the candidates): never a listnav or tags key.
+function imeComposing(event) {
+  return !!event?.isComposing || event?.keyCode === 229
+}
+
 function streamIntoRoots(event) {
   const detail = event.detail
   const render = detail?.render
@@ -2725,7 +2738,7 @@ function bindingsNeeded(root) {
     ) ||
     (root.querySelectorAll?.("[data-reactive-show-field], [data-reactive-show]") ?? []).length > 0 ||
     root.querySelector?.(
-      "[data-reactive-nested-json], [data-reactive-nested-list], [data-reactive-confirm-when-param], [data-reactive-enable], [data-reactive-select-all], [data-reactive-count], [data-reactive-editable], [data-reactive-media], [data-reactive-css-vars]",
+      "[data-reactive-nested-json], [data-reactive-nested-list], [data-reactive-confirm-when-param], [data-reactive-enable], [data-reactive-select-all], [data-reactive-count], [data-reactive-editable], [data-reactive-media], [data-reactive-css-vars], [data-reactive-listnav-highlight-param]",
     ) != null
   )
 }
@@ -3608,6 +3621,8 @@ export default class extends Controller {
           (name, args) => this.#diagnoseZeroTargets(`client op "${name}"`, args),
         ),
       listnavOptions: (event) => this.#listnavOptions(event),
+      // After a filter or tags pass changed which options show (issue #492).
+      syncListnav: () => this.#syncListnav(),
       collectFields: () => this.#collectFields(),
       // A reactive_editable's value and its last server-rendered text (#351),
       // and whether the engine has contenteditable="plaintext-only" (#355).
@@ -4254,7 +4269,7 @@ export default class extends Controller {
   // would have. tagsAdd keeps its two composition guards (an Enter that
   // listnav already took, or is about to take) in the same tick.
   tagsAdd(event) {
-    if (event?.defaultPrevented) return
+    if (event?.defaultPrevented || imeComposing(event)) return
     if (this.#listnavOptions(event).some((el) => el.hasAttribute?.("data-reactive-highlighted"))) return
     return __SPLIT__
       ? this.#bindingsAction("tagsAdd", event)
@@ -4332,27 +4347,42 @@ export default class extends Controller {
     this.#listnavMove(event, (current, length) => (current < 0 ? length - 1 : (current - 1 + length) % length))
   }
 
+  // Home/End. In highlight mode (issue #492, bound with highlight: :first only)
+  // a plain one moves the caret while the query is filled; ctrl always moves.
   listnavFirst(event) {
-    this.#listnavMove(event, () => 0)
+    if (!this.#listnavCaret(event)) this.#listnavMove(event, () => 0)
   }
 
   listnavLast(event) {
-    this.#listnavMove(event, (_current, length) => length - 1)
+    if (!this.#listnavCaret(event)) this.#listnavMove(event, (_current, length) => length - 1)
   }
 
   // Enter: activate the highlighted option (fires its reactive select). No-op if
   // nothing is highlighted, and in that case DON'T preventDefault — Enter falls
-  // through (there's no selection to make).
+  // through (there's no selection to make). Under highlight: :first (issue #492)
+  // a highlight that went away (its group was hidden) is put back first.
+  // meta/ctrl+Enter clicks with that modifier held, so a link option opens as a
+  // modified click does; a button ignores it.
   listnavPick(event) {
-    const options = this.#listnavOptions(event)
-    const current = options.findIndex((el) => el.hasAttribute("data-reactive-highlighted"))
-    if (current < 0) return
+    if (imeComposing(event)) return
+    const highlightedOf = () => this.#listnavOptions(event).find((el) => el.hasAttribute("data-reactive-highlighted"))
+    let chosen = highlightedOf()
+    if (!chosen && this.#listnavTrigger(event).getAttribute?.("data-reactive-listnav-highlight-param") === "first") {
+      this.#syncListnavTrigger(this.#listnavTrigger(event))
+      chosen = highlightedOf()
+    }
+    if (!chosen) return
     event.preventDefault()
-    options[current].click()
+    if (event.metaKey || event.ctrlKey) {
+      chosen.dispatchEvent(
+        new MouseEvent("click", { metaKey: event.metaKey, ctrlKey: event.ctrlKey, bubbles: true, cancelable: true }),
+      )
+    } else chosen.click()
   }
 
   listnavClose(event) {
-    for (const el of this.#listnavOptions(event)) el.removeAttribute("data-reactive-highlighted")
+    if (imeComposing(event)) return
+    this.#listnavHighlight(this.#listnavTrigger(event), this.#listnavAll(event))
   }
 
   // Move among THIS root's options: `pick(current, length)` returns the next
@@ -4362,8 +4392,9 @@ export default class extends Controller {
   // (issue #271) focuses the chosen item, current being the item that is or
   // contains document.activeElement.
   #listnavMove(event, pick) {
-    const options = this.#listnavOptions(event)
-    if (!options.length) return
+    const all = this.#listnavAll(event)
+    const options = this.#listnavOptions(event, all)
+    if (!options.length || imeComposing(event)) return
     event.preventDefault()
 
     const focusMode = this.#listnavFocusMode(event)
@@ -4373,19 +4404,84 @@ export default class extends Controller {
       : options.findIndex((el) => el.hasAttribute("data-reactive-highlighted"))
     const chosen = options[pick(current, options.length)]
 
-    if (focusMode) {
-      chosen.focus?.()
-    } else {
-      for (const el of options) el.removeAttribute("data-reactive-highlighted")
-      chosen.setAttribute("data-reactive-highlighted", "true")
-    }
+    if (focusMode) chosen.focus?.()
+    else this.#listnavHighlight(this.#listnavTrigger(event), all, chosen)
     chosen.scrollIntoView?.({ block: "nearest" })
+  }
+
+  // The listnav trigger: the element the keyboard filters ride on (the search
+  // input), read from the event; the root for a directly-invoked call.
+  #listnavTrigger(event) {
+    return event?.currentTarget ?? event?.target ?? this.element
   }
 
   // Focus mode is read off the TRIGGER like the option selector (issue #271).
   #listnavFocusMode(event) {
-    const trigger = event?.currentTarget ?? event?.target ?? this.element
-    return trigger.getAttribute?.("data-reactive-listnav-focus-param") === "true"
+    return this.#listnavTrigger(event).getAttribute?.("data-reactive-listnav-focus-param") === "true"
+  }
+
+  // Whether a plain Home/End belongs to the caret (issue #492): highlight mode,
+  // no ctrl, and a filled query.
+  #listnavCaret(event) {
+    return !this.#listnavFocusMode(event) && !event.ctrlKey && !!this.#listnavTrigger(event).value
+  }
+
+  // Highlight `chosen` (none: clear) among `all` — every option the selector
+  // matches in this root, the hidden ones too, so an option hidden while
+  // highlighted cannot come back as a second highlight. Under highlight:
+  // :first (issue #492) the highlight is announced: aria-selected="true" on the
+  // option, unless it already carries an aria-selected the client did not
+  // write (marked data-reactive-aria-selected, so a Turbo snapshot or a morph
+  // carries the mark with the attribute), and its id (generated when it has
+  // none) as the trigger's aria-activedescendant. Both go with it. Without
+  // highlight: no ARIA is written or removed: an app may own both (a pick list
+  // marks its pick aria-selected, issue #442).
+  #listnavHighlight(trigger, all, chosen) {
+    const aria = trigger.getAttribute?.("data-reactive-listnav-highlight-param") === "first"
+    for (const el of all) {
+      if (el === chosen) continue
+      if (el.hasAttribute("data-reactive-highlighted")) el.removeAttribute("data-reactive-highlighted")
+      if (aria && el.hasAttribute("data-reactive-aria-selected")) {
+        el.removeAttribute("aria-selected")
+        el.removeAttribute("data-reactive-aria-selected")
+      }
+    }
+    chosen?.setAttribute("data-reactive-highlighted", "true")
+    if (!aria) return
+    if (!chosen) return trigger.removeAttribute("aria-activedescendant")
+    if (!chosen.hasAttribute("aria-selected")) {
+      chosen.setAttribute("aria-selected", "true")
+      chosen.setAttribute("data-reactive-aria-selected", "")
+    }
+    chosen.id ||= `reactive-option-${++listnavIds}`
+    trigger.setAttribute("aria-activedescendant", chosen.id)
+  }
+
+  // Bring every highlight: :first listnav trigger this root owns in line with
+  // its options (issue #492). The bindings feature calls it (core.syncListnav):
+  // after a filter or tags pass, at connect, after a morph and after a stream
+  // into the root. (A plain listnav needs none: the filter and tags passes
+  // drop a hidden option's highlight themselves, and it writes no ARIA.)
+  #syncListnav() {
+    // A root without one (every other bindings root asks too) pays this probe.
+    const selector = '[data-reactive-listnav-highlight-param="first"]'
+    if (!this.element.querySelector?.(selector)) return
+    const owns = this.#ownershipFilter()
+    for (const trigger of this.element.querySelectorAll(selector)) if (owns(trigger)) this.#syncListnavTrigger(trigger)
+  }
+
+  // One highlight: :first trigger: a highlight that is no longer navigable
+  // goes, with its ARIA, and the first navigable option takes it when none
+  // has it, and when the query changed since the last sync.
+  #syncListnavTrigger(trigger) {
+    const event = { currentTarget: trigger }
+    const all = this.#listnavAll(event)
+    const options = this.#listnavOptions(event, all)
+    const query = trigger.value ?? ""
+    let chosen = options.find((el) => el.hasAttribute("data-reactive-highlighted"))
+    if (listnavQueries.has(trigger) && listnavQueries.get(trigger) !== query) chosen = undefined
+    listnavQueries.set(trigger, query)
+    this.#listnavHighlight(trigger, all, chosen ?? options[0])
   }
 
   // The option elements this root owns (skips nested reactive roots, issue #15),
@@ -4397,15 +4493,31 @@ export default class extends Controller {
   // no-nested-root case it is a constant true, skipping a closest() walk per
   // option. Hidden options are excluded (issue #163): a reactive_filter (or any
   // `hidden` toggle) removes a row from the keyboard path too, so an Arrow can't
-  // highlight — and Enter can't pick — an invisible option.
-  #listnavOptions(event) {
-    const trigger = event?.currentTarget ?? event?.target ?? this.element
+  // highlight — and Enter can't pick — an invisible option. So is an option
+  // under a hidden ancestor up to the root (issue #492: a group a reactive_show
+  // hid) or under a hidden root: a walk of parentElement up to the root and
+  // the root itself, cheaper than a probe for any hidden element, which is a
+  // full traversal of the root.
+  // `all` is #listnavAll's list when the caller has it already.
+  #listnavOptions(event, all = this.#listnavAll(event)) {
+    const root = this.element
+    return all.filter((el) => {
+      for (let node = el; node; node = node === root ? null : node.parentElement) {
+        if (node.hidden) return false
+      }
+      return true
+    })
+  }
+
+  // Every option the selector matches in this root, the hidden ones too (the
+  // highlight write clears them as well).
+  #listnavAll(event) {
+    const trigger = this.#listnavTrigger(event)
     const selector =
       trigger.getAttribute?.("data-reactive-listnav-option-param") ??
       this.element.getAttribute("data-reactive-listnav-option-param")
     if (!selector) return []
-    const owns = this.#ownershipFilter()
-    return Array.from(this.element.querySelectorAll(selector)).filter((el) => !el.hidden && owns(el))
+    return Array.from(this.element.querySelectorAll(selector)).filter(this.#ownershipFilter())
   }
 
   // Enqueue the action — debounced if a debounce window is set, else immediately.
