@@ -192,7 +192,11 @@ export function connect(controller, core) {
     // server re-rendered every option visible).
     if (!filtering && (filtering = filterEnabled(c))) {
       listen(c, "input", (event) => filterInputEvent(c, event) && syncFilter(c))
-      seed(c, () => syncFilter(c))
+      // c.listnav here too: syncFilter returns before it when its input is missing.
+      seed(c, () => {
+        syncFilter(c)
+        c.listnav()
+      })
     }
 
     // Tag-chip input (issue #203) — ONLY when the root names the hidden value
@@ -225,8 +229,9 @@ export function connect(controller, core) {
   // option is highlighted at connect, after a morph and after a stream into
   // the root, not only after a filter or tags pass. Every root's: a morph or a
   // stream can bring the root's first such input. Once per task (c.listnav),
-  // after whatever filter and tags passes ran in it.
-  seed(c, c.listnav)
+  // after whatever filter and tags passes ran in it. A filter root's own seed
+  // asks already, so it needs no second morph listener.
+  if (!filtering) seed(c, c.listnav)
 
   // Editable text (issue #351). Delegated keys, paste and drop on the root,
   // whether or not it owns an editable yet: a stream can append the first one

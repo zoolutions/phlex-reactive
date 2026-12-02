@@ -4355,10 +4355,11 @@ export default class extends Controller {
   // into the root. (A plain listnav needs none: the filter and tags passes
   // drop a hidden option's highlight themselves, and it writes no ARIA.)
   #syncListnav() {
+    // A root without one (every other bindings root asks too) pays this probe.
+    const selector = '[data-reactive-listnav-highlight-param="first"]'
+    if (!this.element.querySelector?.(selector)) return
     const owns = this.#ownershipFilter()
-    for (const trigger of this.element.querySelectorAll?.('[data-reactive-listnav-highlight-param="first"]') ?? []) {
-      if (owns(trigger)) this.#syncListnavTrigger(trigger)
-    }
+    for (const trigger of this.element.querySelectorAll(selector)) if (owns(trigger)) this.#syncListnavTrigger(trigger)
   }
 
   // One highlight: :first trigger: a highlight that is no longer navigable

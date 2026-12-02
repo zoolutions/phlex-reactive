@@ -10,6 +10,8 @@
 //   5-field form         the same, with five owned inputs
 //   dirty-tracked form   a 5-field form with track_dirty + warn_unsaved — a
 //                        root that USES a feature, to keep that path honest
+//   filter root          a reactive_filter over 5 options with a plain
+//                        reactive_listnav input — a bindings root (issue #492)
 //
 // The harness imports phlex/reactive/reactive_controller — the default entry,
 // where every feature is already registered, so nothing is imported on demand.
@@ -33,7 +35,7 @@ function buildRoots(shape) {
     root.id = `${shape}-${i}`
     root.setAttribute("data-controller", "reactive")
     root.setAttribute("data-reactive-token-value", "TOKEN")
-    if (shape !== "bare") {
+    if (shape === "form" || shape === "dirty") {
       for (let f = 0; f < 5; f++) {
         const input = document.createElement("input")
         input.setAttribute("type", "text")
@@ -43,23 +45,32 @@ function buildRoots(shape) {
       }
     }
     if (shape === "dirty") root.setAttribute("data-reactive-warn-unsaved", "true")
+    if (shape === "filter") {
+      root.setAttribute("data-reactive-filter-input", '[name="q"]')
+      root.setAttribute("data-reactive-filter-option", "[role=option]")
+      root.innerHTML = `<input name="q" data-reactive-listnav-option-param="[role=option]"><ul>${'<li role="option">Option</li>'.repeat(5)}</ul>`
+    }
     document.body.appendChild(root)
     controllers.push(buildController(root, "TOKEN"))
   }
   return controllers
 }
 
-function cycle(controllers) {
+// Async: a bindings root's listnav sync runs in a microtask after connect.
+async function cycle(controllers) {
   for (const controller of controllers) controller.connect()
+  await Promise.resolve()
   for (const controller of controllers) controller.disconnect()
 }
 
 const bare = buildRoots("bare")
 const form = buildRoots("form")
 const dirty = buildRoots("dirty")
+const filter = buildRoots("filter")
 
 group(`connect + disconnect, ${ROOTS} roots`, () => {
   bench("2,000 bare roots", () => cycle(bare))
   bench("2,000 5-field forms", () => cycle(form))
   bench("2,000 dirty-tracked 5-field forms", () => cycle(dirty))
+  bench("2,000 filter roots (plain listnav, 5 options)", () => cycle(filter))
 })
