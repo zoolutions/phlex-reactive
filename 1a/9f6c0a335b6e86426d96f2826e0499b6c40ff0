@@ -1,0 +1,25 @@
+lib/phlex/reactive/component/helpers.rb
+  s_7e45c40f5962b6::t_fbd01a21a2f0e2 610-629,632,635-643,1626-1628,1631-1632,1634-1636
+CHANGELOG.md
+  s_7e45c40f5962b6::t_0713eb2e402d08 9-23
+sig/phlex/reactive/component.rbs
+  s_7e45c40f5962b6::t_72b8c97c823946 109-115
+spec/phlex/reactive/reactive_mix_spec.rb
+  s_7e45c40f5962b6::t_44828b98bd72d3 1-20,22-31,34-42,46-50,52-59,62-64,67-75,77-91,93-96,98-102,104-108,110-117,119-121,123-144,147-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1a9f6c0a335b6e86426d96f2826e0499b6c40ff0",
+  "prompts": {},
+  "sessions": {
+    "s_7e45c40f5962b6": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "31f71cf7-a26c-46d1-b2dd-2ccfcfc2ad7b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
