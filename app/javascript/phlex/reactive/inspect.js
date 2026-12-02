@@ -143,7 +143,7 @@ function scopedQuery(root, selector, allRoots) {
 function ownedTriggers(root, allRoots) {
   return scopedQuery(root, "[data-reactive-action-param]", allRoots).map((el) => ({
     action: el.getAttribute("data-reactive-action-param"),
-    event: eventOf(el.getAttribute("data-action")),
+    event: withKey(eventOf(el.getAttribute("data-action")), el.getAttribute("data-reactive-key-param")),
     params: el.getAttribute("data-reactive-params-param"),
     debounce: el.getAttribute("data-reactive-debounce-param"),
     throttle: el.getAttribute("data-reactive-throttle-param"),
@@ -163,6 +163,10 @@ function eventOf(dataAction) {
   return arrow === -1 ? null : dataAction.slice(0, arrow)
 }
 
+// Issue #491: an on() delete/backspace filter is rendered as a bare
+// descriptor and kept in data-reactive-key-param; report it on the event.
+const withKey = (event, key) => (key && event ? event.replace(/^\w+/, (type) => `${type}.${key}`) : event)
+
 // Client-only op triggers ([data-reactive-ops-param]) — a menu toggle, a DOM op
 // chain that never round-trips. Issue #271: the attr holds one on_client
 // binding record per call ({on, window?, ops, …}, space-joined when mix-ed),
@@ -177,7 +181,9 @@ function ownedClientOps(root, allRoots) {
     const records = (raw ?? "").split(" ").map(parseJson).filter((r) => r && typeof r === "object" && !Array.isArray(r))
     if (records.length === 0) return [{ event, ops: raw }]
     // A shortcut record (issue #357) reads as "keydown@window shortcut=mod+z".
-    const shortcutOf = (s) => (typeof s === "object" ? `${s.keys}${s.inEditable ? " editable" : ""}${s.handled ? " handled" : ""}` : s)
+    // A key sequence (issue #491) reads as "shortcut=g i", with "within=1500" when it names one.
+    const shortcutOf = (s) =>
+      typeof s === "object" ? `${s.keys}${s.inEditable ? " editable" : ""}${s.handled ? " handled" : ""}${s.within ? ` within=${s.within}` : ""}` : s
     const summary = (r) => `${r.on}${r.window ? "@window" : ""}${r.shortcut == null ? "" : ` shortcut=${shortcutOf(r.shortcut)}`}`
     return records.map((r) => ({ event: r.on ? summary(r) : event, ops: r.ops }))
   })

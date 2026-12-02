@@ -62,8 +62,13 @@ const FEATURES = ENTRIES.filter((name) => name.startsWith("features/"))
 // read off on()'s param and the on_client records) adds 103 B: 1,746 B. Issue #442
 // (a within: miss is neither queued nor prevented before connect: the records
 // parsed off the attr) adds 109 B: 1,855 B; its review fix (a within: that does not parse is
-// a miss, as in runOps) 20 B: 1,875 B.
-const EARLY_GZIP_BUDGET = 1875
+// a miss, as in runOps) 20 B: 1,875 B. Issue #491 (a delete/backspace filter on a bare
+// descriptor: on()'s key param, the on_client records' own filters and prevent: decide what
+// is queued and prevented, so typing in the field is left alone) adds 56 B: 1,931 B; its validation
+// fixes (a dotted custom event is not a key filter; a key sequence and a missed window
+// delete/backspace record are not queued) 66 B: 1,997 B; the second pass (only keydown, keyup
+// and keypress take a key filter) 4 B: 2,001 B.
+const EARLY_GZIP_BUDGET = 2001
 // How far a ceiling may sit above the real size: the rounding it is set with.
 const SLACK = 250
 
@@ -252,13 +257,21 @@ const SLACK = 250
 // Issue #488 (focus and focus_first act on the first match, in the runtime) adds 3 B: 44,784 B;
 // its validation fix (focus_first skips a hidden input) 10 B: 44,794 B; its review fix (a hidden
 // input with a tabindex too) 2 B: 44,796 B; a disabled control with a tabindex 1 B: 44,797 B.
+// Issue #491 (key sequences: the page-wide stroke log and its resets; a delete/backspace
+// filter matched by the client on a bare descriptor) adds 412 B: 45,209 B; its validation fixes
+// (the capture-phase stroke log, resets at the next keydown, a lone candidate key-checked beside
+// a bare descriptor, a dot a key filter on key events only) 64 B: 45,273 B; the second pass (a
+// replay stands for every live runOps call on its element) 114 B: 45,387 B; the third (a window
+// replay mark names its element) 7 B: 45,394 B; the fourth (a window dispatch mark too, by its
+// params) 4 B: 45,398 B.
 // Issue #492 (reactive_listnav highlight: :first, Home/End, a modified Enter, hidden ancestors and
 // ARIA: the highlight write and sync in the runtime, the seed and marker in bindings) adds 439 B: 45,236 B;
 // its validation fixes (ARIA only under highlight: :first behind a DOM mark, the IME guard, a stream
 // into a client-only root re-runs the bindings' seeds, one option query per key) 64 B: 45,300 B; the
 // second pass (the listnav sync read live, once per task, for every bindings root) 2 B: 45,302 B; the
 // third (a root without a highlight: :first input returns after one probe) 17 B: 45,319 B.
-const BUNDLE_GZIP_CEILING = 45_319
+// On top of #491 (45,398 B), #492 adds 498 B: 45,896 B.
+const BUNDLE_GZIP_CEILING = 45_896
 const TARGET_BUNDLE_GZIP = 22_700
 // The split core (the runtime + the import table). The monolith was 22,272 B;
 // phase 1 (the loader) brought it to 22,787 B, phase 2 (persist + editors
@@ -356,10 +369,13 @@ const TARGET_BUNDLE_GZIP = 22_700
 // Issue #488 (focus and focus_first act on the first match) adds 7 B: 21,230 B; its validation
 // fix (focus_first skips a hidden input) 8 B: 21,238 B; its review fix 2 B: 21,240 B; a disabled
 // control with a tabindex 3 B: 21,243 B.
+// Issue #491 (key sequences and a delete/backspace filter on a bare descriptor, in the runtime)
+// adds 409 B: 21,652 B; its validation fixes 55 B: 21,707 B; the second pass 117 B: 21,824 B; the third 18 B: 21,842 B; the fourth saves 7 B: 21,835 B.
 // Issue #492 (the listnav highlight write, sync, Home/End caret rule, modified Enter, hidden
 // ancestors, ARIA and the bindings marker) adds 389 B: 21,632 B; its validation fixes 38 B: 21,670 B;
 // the second pass saves 3 B: 21,667 B; the third adds 10 B: 21,677 B.
-const CORE_GZIP_CEILING = 21_677
+// On top of #491 (21,835 B), #492 adds 428 B: 22,263 B.
+const CORE_GZIP_CEILING = 22_263
 const FEATURE_GZIP_CEILINGS = {
   // Issue #319 (bulk selection) took it from 5,360 B to 5,967 B; its review
   // fixes to 6,015 B. Issue #310 (listeners and seeds as closures, no
@@ -544,10 +560,14 @@ const FEATURE_GZIP_CEILINGS = {
 // Issue #488 (focus and focus_first on the first match, +7 B core) 54,499 B; its validation fix
 // (+8 B core) 54,507 B; its review fix (+2 B core) 54,509 B; a disabled
 // control with a tabindex (+3 B core) 54,512 B.
+// Issue #491 (key sequences, delete/backspace filters; +409 B core) 54,921 B; its validation
+// fixes (+55 B core) 54,976 B; the second pass (+117 B core) 55,093 B; the third (+18 B core) 55,111 B;
+// the fourth (-7 B core) 55,104 B.
 // Issue #492 (listnav highlight: :first and ARIA, +389 B core, +41 B bindings) 54,942 B; its
 // validation fixes (+38 B core, +47 B bindings) 55,027 B; the second pass (-3 B core, +3 B bindings) 55,027 B;
 // the third (+10 B core, +7 B bindings) 55,044 B.
-const SPLIT_TOTAL_GZIP_CEILING = 55_044
+// On top of #491 (55,104 B), #492 (+428 B core, +98 B bindings) 55,630 B.
+const SPLIT_TOTAL_GZIP_CEILING = 55_630
 // The maintainer's target for the core. Asserted as the ratchet when met.
 const TARGET_CORE_GZIP = 10 * 1024
 

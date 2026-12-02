@@ -450,9 +450,15 @@ module Phlex
           shortcut = shortcut_for!("on(#{action_name.inspect})", shortcut, event:, window:, outside:) unless shortcut.nil?
           keeps_default!("on(#{action_name.inspect})", prevent, shortcut) unless prevent == true
           awaits_settled!(action_name, debounce, throttle, await_settled) unless await_settled == false
+          # Issue #491: a delete/backspace filter, checked once and only when an
+          # event: is given (on() is a hot path; the default click names no key).
+          key_event = event && Phlex::Reactive::Shortcut.library_key_event(event)
           event ||= "click"
           window_bound = window || outside || !shortcut.nil?
-          action = trigger_descriptors(event, shortcut, window_bound, "dispatch", once)
+          action =
+            if key_event then bare_key_descriptor(key_event, window_bound, "dispatch", once)
+            else trigger_descriptors(event, shortcut, window_bound, "dispatch", once)
+            end
           attrs = {
             data: {
               action:,
@@ -482,6 +488,9 @@ module Phlex
           # Issue #357: the client reads the shortcut to pick the twin for its
           # platform, skip editable targets and prevent the chord.
           attrs[:data][:reactive_shortcut_param] = shortcut_param_attr(shortcut) if shortcut
+          # Issue #491: a delete/backspace filter renders a bare descriptor; the
+          # client matches the filter this param keeps.
+          attrs[:data][:reactive_key_param] = key_event.split(".", 2).last if key_event
           # Force type="button" for click triggers so a bare button inside a <form>
           # can't submit it — EXCEPT when checked: :keep is declared: that hint's
           # whole point is to let a click-bound checkbox/radio flip natively, and a
@@ -511,13 +520,14 @@ module Phlex
         # Issue #271: each call emits ONE self-describing binding record —
         #   data-reactive-ops-param='{"on":"click","window":true,"outside":true,"ops":[…]}'
         # carrying its own descriptor, flags and confirm, so several bindings on
-        # one element compose through mix: the data-action descriptors token-join,
+        # one element compose through reactive_mix (mix keeping one `type`, issue
+        # #494): the data-action descriptors token-join,
         # the records space-join (every literal space inside a record is written
         # as \u0020, so the join is unambiguous), and the client runs only the
         # record whose descriptor matches the firing event:
-        #   div(**mix(reactive_root,
-        #             on_client(:click, js.hide("#menu"), outside: true),
-        #             on_client("keydown.esc", js.hide("#menu"))))
+        #   div(**reactive_mix(reactive_root,
+        #                      on_client(:click, js.hide("#menu"), outside: true),
+        #                      on_client("keydown.esc", js.hide("#menu"))))
         #
         # Issue #346: `detail:` gates the binding on the event's payload — a Hash
         # of top-level event.detail keys to the JSON scalar each must strictly
@@ -596,6 +606,9 @@ module Phlex
               "(\"keydown.space\"), or click another element (js.click(\"#target\"))."
           end
           shortcut = client_shortcut!(event, shortcut, window:, outside:)
+          # Issue #491: a delete/backspace filter, canonical in the record's `on`.
+          key_event = Phlex::Reactive::Shortcut.library_key_event(event)
+          event = key_event if key_event
           keeps_default!("on_client(#{event.inspect})", prevent, shortcut) unless prevent == true
           window_bound = window || outside || !shortcut.nil?
           client_within!(event, within, window:, outside:, shortcut:, once:) unless within.nil?
@@ -608,7 +621,12 @@ module Phlex
           record["shortcut"] = shortcut.param if shortcut
           attrs = {
             data: {
-              action: trigger_descriptors(event, shortcut, window_bound, "runOps", once),
+              action:
+                if key_event
+                  bare_key_descriptor(event, window_bound, "runOps", once)
+                else
+                  trigger_descriptors(event, shortcut, window_bound, "runOps", once)
+                end,
               # Space-free (issue #271): compact JSON has no structural
               # whitespace, so every space is inside a string, where \u0020
               # parses to the same string — and mix's space-join stays splittable.
@@ -622,6 +640,48 @@ module Phlex
           attrs[:data][:reactive_clipboard] = "true" if ops.ops.any? { |name, _| name == "paste_into" }
           attrs[:type] = "button" if event == "click" && !window_bound && within.nil?
           attrs
+        end
+
+        # Combine binding hashes on ONE element (issue #494): Phlex's mix, but
+        # `type` keeps one value. on(), on_client() and the tags helpers force
+        # type="button" on a click trigger, and mix joins two Strings with a
+        # space, so two click bindings (or one plus an explicit `type: "button"`
+        # in the same mix) rendered type="button button" — not a button type,
+        # so the browser treats the button as a submit button (a click before
+        # the controller connects submits the form):
+        #   button(**reactive_mix(on(:bump), on_client(:click, js.toggle("#panel")))) { "Bump" }
+        #   input(type: "file", **reactive_mix(on_client(:change, op), on(:upload, event: "change")))
+        #
+        # Only the top-level `type` (a Symbol or a String key) is pulled out,
+        # and put back as :type; everything else, nested
+        # data: included, goes through mix unchanged: class and data-action
+        # still join (two identical descriptors stay two — the client runs a
+        # repeated binding once), and the on_client records still space-join.
+        # Equal values keep one copy, compared as Phlex renders them (:datetime_local
+        # equals "datetime-local"; the caller's own value is kept). A `type!:`
+        # override wins, as it does in mix. Two on() hashes raise ArgumentError:
+        # the element carries ONE data-reactive-action-param, so the joined
+        # "bump save" names no action. Two DIFFERENT types mean
+        # one binding loses its guarantee: under Phlex::Reactive.verbose_errors
+        # that raises at render; with it off the LAST value wins (the value an
+        # explicit `type:` after the bindings would give), never a joined one.
+        def reactive_mix(*hashes)
+          one_action!(hashes)
+          types = []
+          rest = hashes.map do
+            next it unless it.key?(:type) || it.key?("type")
+
+            # A String "type" key is the same attribute: Phlex renders both.
+            types << it[:type] unless it[:type].nil?
+            types << it["type"] unless it["type"].nil?
+            it.except(:type, "type")
+          end
+          mixed = mix(*rest)
+          # A type! override is already in `mixed` as :type (mix strips the bang).
+          return mixed if types.empty? || mixed.key?(:type)
+
+          mixed[:type] = reactive_mix_type(types)
+          mixed
         end
 
         # Bind a form control's `name` to an action param so its value travels with
@@ -1636,6 +1696,31 @@ module Phlex
           value
         end
 
+        # reactive_mix's one `type` (issue #494). Values are compared the way
+        # Phlex renders them (a Symbol's underscores become dashes), and the
+        # value kept is the caller's own, so a Symbol still renders as one.
+        def reactive_mix_type(types)
+          distinct = types.map { it.is_a?(Symbol) ? it.name.tr("_", "-") : it.to_s }.uniq
+          if !distinct.one? && Phlex::Reactive.verbose_errors
+            raise Phlex::Reactive::Error,
+              "reactive_mix got conflicting type values: #{types.uniq.map(&:inspect).join(", ")}. " \
+              "A click binding forces type=\"button\"; pass `type!:` to choose one on purpose."
+          end
+          types.last
+        end
+
+        # The client reads ONE data-reactive-action-param per element, so two
+        # on() hashes would join into an action nobody declared ("bump save").
+        def one_action!(hashes)
+          actions = hashes.filter_map { it[:data][:reactive_action_param] if it[:data].is_a?(Hash) }
+          return if actions.size < 2
+
+          raise ArgumentError,
+            "reactive_mix got two on() bindings on one element (#{actions.map { it.to_sym.inspect }.join(", ")}): " \
+            "the element carries one action param, so the joined value names no action. Put the second " \
+            "action on another element, or reach it from an on_client op (js.click(\"#other\"))."
+        end
+
         # A verbatim wire name for the name:-form escape hatches (issue #224) —
         # an instance-dynamic name (a form builder's "user[tags]") used exactly
         # as given, never re-scoped. The name is interpolated into a
@@ -2128,8 +2213,10 @@ module Phlex
         # The data-action descriptors of an on()/on_client trigger: one, or a
         # shortcut's meta and ctrl twins (space-joined, as mix joins them).
         # The common, shortcut-less path is ONE interpolation (on() is a hot path).
-        # A chord whose key Stimulus lacks (issue #366: delete, backspace) binds a
-        # bare window keydown: the client's shortcut check matches it alone.
+        # A chord whose key Stimulus lacks (issue #366: delete, backspace), and a
+        # key sequence (issue #491), bind a bare window keydown: the client's
+        # shortcut check matches it alone. (An event's own delete/backspace
+        # filter takes bare_key_descriptor instead, issue #491.)
         def trigger_descriptors(event, shortcut, window_bound, method, once)
           return "#{event}#{"@window" if window_bound}->reactive##{method}#{":once" if once}" unless shortcut
           return bare_shortcut_descriptor(shortcut, method, once) unless shortcut.stimulus_filterable?
@@ -2147,6 +2234,20 @@ module Phlex
           end
 
           "keydown@window->reactive##{method}"
+        end
+
+        # Issue #491: "keydown.backspace" without its filter — Stimulus's default
+        # key map lacks the key and would throw at keypress; the client matches
+        # the filter the record's `on` or data-reactive-key-param keeps.
+        # Stimulus would spend a `:once` bare listener on the first key of any kind.
+        def bare_key_descriptor(event, window_bound, method, once)
+          if once
+            raise ArgumentError,
+              "#{event.inspect} cannot take once: — Stimulus does not know its key, so the binding is a " \
+              "bare #{event[/\A\w+/]} the library filters, and the first key pressed of any kind would spend it"
+          end
+
+          "#{event[/\A\w+/]}#{"@window" if window_bound}->reactive##{method}"
         end
 
         # A Hash param is JSON (Stimulus's param reader parses it back into an

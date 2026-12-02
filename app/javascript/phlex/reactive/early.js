@@ -59,7 +59,7 @@ const state = (globalThis[KEY] ??= { queue: [], connected: new WeakSet() })
 // on a key event (`keydown.enter`); otherwise it is part of the event name
 // (`panel.opened`).
 function parseDescriptor(token) {
-  const match = /^(?:(key\w+)\.([\w+]+)|([^@>]+))(@window)?->reactive#(dispatch|runOps)(?::!?\w+)*$/.exec(token)
+  const match = /^(?:(key(?:down|up|press))\.([\w+]+)|([^@>]+))(@window)?->reactive#(dispatch|runOps)(?::!?\w+)*$/.exec(token)
   return match ? [{ token, type: match[1] ?? match[3], filter: match[2], win: !!match[4], method: match[5] }] : []
 }
 
@@ -77,41 +77,27 @@ function keyMatches(filter, event) {
   return name === event.key?.toLowerCase() && ["meta", "ctrl", "alt", "shift"].every((mod) => parts.includes(mod) === event[`${mod}Key`])
 }
 
-const descriptors = (el) => (el.dataset.action ?? "").split(/\s+/).flatMap(parseDescriptor)
+// An on() key descriptor rendered bare for a delete/backspace filter (issue
+// #491: Stimulus lacks both keys) takes its filter from the key param.
+const descriptors = (el) =>
+  (el.dataset.action ?? "")
+    .split(/\s+/)
+    .flatMap(parseDescriptor)
+    .map((d) => (d.method === "dispatch" && !d.filter && /^key/.test(d.type) ? { ...d, filter: el.dataset.reactiveKeyParam } : d))
 
 const matching = (el, event, win) =>
   descriptors(el).filter((d) => d.win === win && d.type === event.type && keyMatches(d.filter, event))
 
-// Queue one firing for `el`'s root, unless that root has connected.
-function enqueue(event, el, descs, win, shortcut) {
+// Queue one firing for `el`'s root, unless that root has connected. `prevent`
+// is the caller's: a window-bound shortcut's chord, or an element-bound
+// trigger whose firing descriptors do not all keep their default (`keeps`).
+// A shortcut's chord is remembered as prevented FOR a shortcut (issue #429):
+// a connected root's shortcut on the same chord still runs, as a shortcut
+// only skips a key some other handler prevented.
+function enqueue(event, el, descs, win, prevent) {
   const root = el.closest(ROOT_SELECTOR)
   if (!root || state.connected.has(root)) return
-  // dispatch() keeps the native flip of a checked: :keep checkbox/radio and
-  // never prevents a window binding — but a shortcut (issue #357), the chord
-  // the page claims (mod+s must not open the save dialog before connect), is
-  // always prevented: the keepsToggle exemption is for element-bound clicks
-  // only. Everything else is prevented now, as the controller would. A
-  // shortcut's chord is remembered as prevented FOR a shortcut (issue #429):
-  // a connected root's shortcut on the same chord still runs, as a shortcut
-  // only skips a key some other handler prevented.
-  //
-  // `prevent: false` (issue #433) keeps the default when EVERY descriptor that
-  // fired opts out: on() through its element-wide param, an on_client
-  // descriptor when every record on its `on` carries `"prevent":false`,
-  // written right after `on` (a legacy attr has no `on`, so it is prevented).
-  // A record starts the attribute or follows the space mix joins records with
-  // (a record writes its own spaces as \u0020), so ` {"on":"…"` is a record's
-  // start and never an op's argument.
-  const keepsToggle =
-    /^(checkbox|radio)$/.test(el.type) && /"checked":"keep"/.test(el.dataset.reactiveOptimisticParam)
-  const ops = ` ${el.dataset.reactiveOpsParam ?? ""}`
-  const keeps = (d) => {
-    const on = ` {"on":${JSON.stringify(d.token.split("->")[0])}`
-    return d.method === "runOps"
-      ? ops.includes(on) && ops.split(on).length === ops.split(`${on},"prevent":false`).length
-      : keepsToggle || el.dataset.reactivePreventParam === "false"
-  }
-  if (win ? shortcut : !descs.every(keeps)) {
+  if (prevent) {
     if (win && !event.defaultPrevented) (state.prevented ??= new WeakSet()).add(event)
     event.preventDefault()
   }
@@ -132,15 +118,21 @@ function enqueue(event, el, descs, win, shortcut) {
   }
 }
 
-// Issue #442: an on_client descriptor whose every record on its `on` is a
-// within: delegation the event's target falls outside of (no matching element
-// strictly under `el`: its parent is not inside `el`) is a miss — runOps
-// would run nothing and prevent nothing — so it is neither queued nor
-// prevented: a link in a delegated list's footer still navigates before
-// connect. A record without within:, or an attr that does not parse (a legacy
-// list), keeps the descriptor; a within: that does not parse is a miss, as
-// it is for runOps. (A row of a nested root is still queued; the replay's
-// ownership check makes it a miss.)
+// The on_client records a runOps descriptor fires for this event, or null
+// when the attr does not parse (a legacy list) or holds no record on the
+// descriptor. A record is on it by its window-boundness and its whole `on`,
+// key filter included — or, for a BARE key descriptor, by a delete/backspace
+// filter (issue #491: Stimulus lacks the keys, so the helper renders the
+// descriptor without it and the record's filter decides).
+//
+// A record misses (issue #442) when it is a within: delegation the event's
+// target falls outside of (no matching element strictly under `el`: its
+// parent is not inside `el`) — a link in a delegated list's footer still
+// navigates before connect; a within: that does not parse is a miss, as it
+// is for runOps. (A row of a nested root is still a hit; the replay's
+// ownership check makes it a miss.) It misses too when its delete/backspace
+// filter does not match the key — typing in the field is left alone — and
+// when it is a key sequence (issue #491), which is never replayed.
 const outside = (el, target, within) => {
   try {
     return !el.contains(target.closest(within)?.parentElement ?? null)
@@ -149,21 +141,43 @@ const outside = (el, target, within) => {
   }
 }
 
-function delegatedMiss(el, d, target) {
-  let mine
+function hits(el, d, event) {
+  const on = d.filter ? `${d.type}.${d.filter}` : d.type
   try {
-    mine = el.dataset.reactiveOpsParam.split(" ").map(JSON.parse).filter((r) => r.on === d.token.split("->")[0])
+    const mine = el.dataset.reactiveOpsParam
+      .split(" ")
+      .map(JSON.parse)
+      .filter((r) => !r.window === !d.win && (r.on === on || (!d.filter && r.on.startsWith(`${on}.`) && /(delete|backspace)$/.test(r.on))))
+    return mine.length
+      ? mine.filter(
+          (r) =>
+            !(r.within != null && outside(el, event.target, r.within)) &&
+            keyMatches(/^key(down|up|press)\./.test(r.on) && r.on.split(".")[1], event) &&
+            !/ /.test(r.shortcut?.keys ?? r.shortcut),
+        )
+      : null
   } catch {
-    return false
+    return null
   }
-  return mine.length > 0 && mine.every((r) => r.within != null && outside(el, target, r.within))
 }
 
+// dispatch() keeps the native flip of a checked: :keep checkbox/radio, and
+// `prevent: false` (issue #433) keeps the default when EVERY descriptor that
+// fired opts out: on() through its element-wide param, an on_client
+// descriptor when every record it fires for carries `"prevent":false` (a
+// legacy attr has no records, so it is prevented). Everything else is
+// prevented now, as the controller would.
 function record(event) {
   for (let el = event.target; el?.closest; el = el.parentElement) {
     if (!event.bubbles && el !== event.target) break
-    const descs = matching(el, event, false).filter((d) => d.method !== "runOps" || !delegatedMiss(el, d, event.target))
-    if (descs.length) enqueue(event, el, descs, false)
+    const fired = new Map(matching(el, event, false).map((d) => [d, d.method === "dispatch" || hits(el, d, event)]))
+    const descs = [...fired.keys()].filter((d) => fired.get(d)?.length !== 0)
+    const keeps = (d) =>
+      d.method === "dispatch"
+        ? (/^(checkbox|radio)$/.test(el.type) && /"checked":"keep"/.test(el.dataset.reactiveOptimisticParam)) ||
+          el.dataset.reactivePreventParam === "false"
+        : !!fired.get(d)?.every((r) => r.prevent === false)
+    if (descs.length) enqueue(event, el, descs, false, !descs.every(keeps))
   }
 }
 
@@ -210,11 +224,18 @@ function recordWindow(event) {
     // the replay skips the outside ones).
     const descs = matching(el, event, true).filter(
       (d) =>
+        // Issue #491: not a key sequence (never replayed, so never queued: a
+        // typing burst must not evict a real trigger from the bounded queue),
+        // nor a delete/backspace record whose filter misses (hits).
+        (d.method === "dispatch" ? !/ /.test(el.dataset.reactiveShortcutParam) : hits(el, d, event)?.length !== 0) &&
         (bare(d)
           ? !typing && chords.some((chord) => keyMatches(chord.slice(chord.lastIndexOf('"') + 1).replace("mod", mod), event))
           : !(d.filter && (typing || (skip && d.filter.includes(skip))))) &&
         (d.method === "runOps" ? /"window":true(?!,"outside")/.test(ops) : el.dataset.reactiveOutsideParam !== "true"),
     )
+    // dispatch() never prevents a window binding — but a shortcut (issue
+    // #357), the chord the page claims (mod+s must not open the save dialog
+    // before connect), is always prevented, a checked: :keep toggle included.
     if (descs.length) enqueue(event, el, descs, true, shortcut && descs.some((d) => d.filter || bare(d)))
   }
 }

@@ -106,6 +106,13 @@ module Phlex
           def js: () -> untyped
         end
       end
+
+      # The view helpers a component calls while it renders. Only reactive_mix
+      # is signed here so far.
+      module Helpers
+        # Phlex's mix, but `type` keeps one value (issue #494).
+        def reactive_mix: (*Hash[Symbol | String, untyped] hashes) -> Hash[Symbol | String, untyped]
+      end
     end
   end
 end

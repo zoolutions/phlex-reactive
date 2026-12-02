@@ -17,6 +17,7 @@ Rails.application.routes.draw do
   get "hinted" => "demos#hinted" # issue #275: a hinted trigger under the lazy layout, dormant on request
   get "hotkey_pair" => "demos#hotkey_pair" # issue #303: two roots sharing a window-bound hotkey
   get "shortcuts" => "demos#shortcuts" # issue #357: shortcut: on on()/on_client()
+  get "shortcut_sequences/:page" => "demos#shortcut_sequences" # issue #491: key sequences through Turbo
   get "dormant_lazy" => "demos#dormant_lazy"
   get "dormant_cached" => "demos#dormant_cached" # issues #274 + #276 + #277
   get "dormant_stream" => "demos#dormant_stream"
@@ -142,6 +143,7 @@ Rails.application.routes.draw do
   get "client_wait" => "demos#client_wait" # issue #393: on_client debounce:/throttle:
   get "blur_menu" => "demos#blur_menu" # issue #399: js.blur
   get "click_op" => "demos#click_op" # issue #471: js.click
+  get "mixed_click" => "demos#mixed_click" # issue #494: reactive_mix keeps one type
   get "focus_first_match" => "demos#focus_first_match" # issue #488: focus on the first match
   get "drop_zone" => "demos#drop_zone" # issue #433: on_client prevent: false
   get "await_settled" => "demos#await_settled" # issue #475: a click that waits for pending saves

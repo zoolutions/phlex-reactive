@@ -20,7 +20,7 @@ class SharedBindingsPickerComponent < ApplicationComponent
       input(**reactive_shared_field(name: "choice", required: true, value: "", data: { testid: "picker-choice" }))
       input(name: "q", form: "bindings-picker-unowned", data: { testid: "picker-q" })
       OPTIONS.each do |option|
-        button(**mix(
+        button(**reactive_mix(
           on_client(:click, js.set_value("[name=choice]", option)),
           type: "button", data: { option: true, testid: "picker-option-#{option}" }
         )) { option }

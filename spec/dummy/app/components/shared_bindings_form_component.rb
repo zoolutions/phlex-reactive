@@ -41,7 +41,7 @@ class SharedBindingsFormComponent < ApplicationComponent
           render(SharedBindingsPickerComponent.new) { render SharedPickerComponent.new }
         end
         div(**reactive_show(if: { choice: "b" }, data: { testid: "b-picked" })) { "b picked" }
-        button(**mix(on(:save), reactive_enable(if: { choice: "b" }), type: "button", data: { testid: "save" })) { "Save" }
+        button(**reactive_mix(on(:save), reactive_enable(if: { choice: "b" }), type: "button", data: { testid: "save" })) { "Save" }
         p { reactive_text(:choice, data: { testid: "choice-echo" }) }
         span(data: { testid: "saved" }) { @saved.to_s }
       end

@@ -307,7 +307,12 @@ module Views
               ```
 
               The filter tokens are Stimulus's own (`enter`, `esc`, `space`, `up`,
-              `down`, a bare letter, …). A keyboard trigger isn't a click, so it gets
+              `down`, a bare letter, …), plus `delete` and `backspace` (#491), which
+              Stimulus's default key map lacks: the helper renders the bare event and
+              the client matches the filter, so `on(:pop, event: "keydown.backspace")`
+              or `on_client("keydown.backspace", ops, prevent: false)` on an input
+              runs on Backspace only, and every other key reaches the field. Such a
+              binding cannot take `once:`. A keyboard trigger isn't a click, so it gets
               **no** forced `type="button"`. Folding the key into `event:` keeps `key`
               free as an ordinary action-param name.
 
@@ -505,6 +510,32 @@ module Views
               span(**on(:remove_selected, shortcut: "delete"))   # remove the selected row
               span(**on_client(:keydown, js.hide("#preview"), shortcut: "mod+backspace"))
               ```
+
+              **Key sequences** (#491): two or three space-separated strokes, each a
+              chord by the rules above, run when pressed in order, each within
+              `within:` ms of the one before (default 1000).
+
+              ```ruby
+              div(**mix(reactive_root, on_client(:keydown, js.click("#items"), shortcut: "g i"))) do
+                a(id: "items", href: "/items") { "Items" }
+                span(**on(:settings, shortcut: { keys: "g s", within: 1500 }))
+              end
+              ```
+
+              Every stroke follows the rules above: a sequence does not start,
+              continue or fire while typing in a field (unless `in_editable: true`),
+              focus entering a field starts it over, and a stroke another handler
+              prevented starts it over (unless
+              `handled: true`). Only the completing stroke is prevented, so a
+              single-key shortcut on `g` still fires and does not cancel `g i`,
+              and the browser keeps a prefix chord it claims: start a sequence with
+              a plain letter. A lone modifier and a held key's repeats do not
+              count; another key starts over (`g g i` fires `g i`). One log of
+              strokes serves the whole page; it starts over after a completed
+              sequence (of `g i` and `g i x`, only `g i` can fire), on a Turbo
+              render and on window blur. Strokes pressed before the root connects
+              do not count and on their own do not wake a dormant root. A fourth stroke,
+              `within:` on a single chord and `once:` raise.
             MD
           end
         end
@@ -524,7 +555,7 @@ module Views
               trigger, and its ops or action still run:
 
               ```ruby
-              div(id: "zone", class: "relative", **mix(
+              div(id: "zone", class: "relative", **reactive_mix(
                 on_client(:dragenter, js.add_class("#zone", "is-over")),
                 on_client(:dragleave, js.remove_class("#zone", "is-over")),
                 on_client(:drop, js.remove_class("#zone", "is-over"), prevent: false) # keeps the drop
@@ -669,18 +700,34 @@ module Views
 
               **Several bindings on one element (#271).** Each `on_client` call carries
               its own descriptor, flags and `confirm:`, so two calls compose through
-              `mix` — the root below closes the menu on an outside click **and** on
+              `reactive_mix` — the root below closes the menu on an outside click **and** on
               Escape, and the outside guard of the first never gates the second:
 
               ```ruby
-              div(**mix(reactive_root,
-                        on_client(:click, js.hide("#menu", expanded: "#trigger"), outside: true),
-                        on_client("keydown.esc", js.hide("#menu", expanded: "#trigger").focus("#trigger"))))
+              div(**reactive_mix(reactive_root,
+                                 on_client(:click, js.hide("#menu", expanded: "#trigger"), outside: true),
+                                 on_client("keydown.esc", js.hide("#menu", expanded: "#trigger").focus("#trigger"))))
               ```
 
-              The one thing that does not compose is two element-bound `:click`
-              bindings on the same `<button>` (both force `type="button"`) — chain
-              the ops into one call instead.
+              **Two click bindings on one button (#494).** `on(:action)` and
+              `on_client(:click, …)` each force `type="button"`, and Phlex's `mix`
+              joins two strings with a space, so two of them, or one plus an explicit
+              `type: "button"`, render `type="button button"`: not a button type, so
+              inside a `<form>` the button submits it. `reactive_mix` combines
+              binding hashes the way `mix` does but keeps one `type`:
+
+              ```ruby
+              button(**reactive_mix(on(:bump), on_client(:click, js.toggle("#panel")))) { "Bump" }
+              # type="button" data-action="click->reactive#dispatch click->reactive#runOps"
+              ```
+
+              Only the top-level `type` changes; `class`, `data-action` and the binding
+              records still join, and a `type!:` override wins. Two different values (an
+              `on_client(:click)` and a caller's `type: "checkbox"`) raise under
+              `Phlex::Reactive.verbose_errors`; with it off the last value wins. One
+              element takes one `on(...)`: two raise `ArgumentError`, since the element
+              carries a single action param. Use `reactive_mix` wherever two binding
+              hashes meet on one element, or a click binding meets another `type`.
 
               And `paste_into` (#228): `on_client(:click,
               js.paste_into("[name=code]"))` reads the clipboard into a field on the

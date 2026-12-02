@@ -2258,15 +2258,83 @@ function preventTrigger(event, shortcut) {
   if (shortcut != null && !event.defaultPrevented) shortcutPrevented().add(event)
   event.preventDefault()
 }
-// A shortcut record keeps a bare `on: "keydown"`, so bindingMatches lets every
-// keydown through and this check, per record, picks the chord that fired.
-function shortcutApplies(spec, event, keyMappings) {
+const editableTarget = (target) => target?.isContentEditable || /^(input|textarea|select)$/.test(target?.localName)
+// One stroke of a shortcut: not a key another handler prevented (unless
+// handled), not typed in a field (unless inEditable), this platform's `mod`.
+function strokeApplies(spec, keys, event, keyMappings) {
   if (event.defaultPrevented && spec?.handled !== true && !shortcutPrevented().has(event)) return false
-  const target = event.target
-  if (spec?.inEditable !== true && (target?.isContentEditable || /^(input|textarea|select)$/.test(target?.localName)))
-    return false
+  if (spec?.inEditable !== true && editableTarget(event.target)) return false
   const mod = /[Mm]ac|iP/.test(navigator.userAgentData?.platform ?? navigator.platform) ? "meta" : "ctrl"
-  return keyFilterMatches(shortcutKeys(spec).replace(/^mod\+/, `${mod}+`), event, keyMappings)
+  return keyFilterMatches(keys.replace(/^mod\+/, `${mod}+`), event, keyMappings)
+}
+
+// Issue #491: a key sequence ("g i", "mod+k m"). ONE page-wide log of the last
+// strokes, shared by every root, fed once per keydown (a WeakSet memo): by a
+// capture-phase window listener — so a key another handler stops still breaks
+// a run — and, for the keydown that installs it, by the sequence binding that
+// heard it. Each binding matches its own strokes, `within` and flags against
+// the log's tail, so fifteen sequences on one element read one log. A lone
+// modifier (Shift for a capital) and a repeat are not strokes. The log starts
+// over at the keydown AFTER a completed sequence, a Turbo render, window blur
+// or focus moving into a field — never mid-keydown, so every binding on the
+// completing keydown still sees it (even when one's ops focus a field). The
+// listeners are added on the first sequence keydown, so a page without one
+// pays nothing. An early replay (before connect) never drives a sequence.
+const SEQUENCE_WITHIN_MS = 1000
+const sequenceLog = { strokes: [], done: false, seen: new WeakSet(), listening: false }
+const resetSequences = () => (sequenceLog.done = true)
+function logStroke(event) {
+  const log = sequenceLog
+  if (log.seen.has(event)) return
+  log.seen.add(event)
+  if (!log.listening) {
+    log.listening = true
+    globalThis.window?.addEventListener?.("keydown", logStroke, true)
+    globalThis.window?.addEventListener?.("blur", resetSequences)
+    globalThis.document?.addEventListener?.("turbo:before-render", resetSequences, true)
+    globalThis.document?.addEventListener?.("focusin", (focus) => editableTarget(focus.target) && resetSequences(), true)
+  }
+  if (log.done) {
+    log.strokes = []
+    log.done = false
+  }
+  if (!event.repeat && !/^(Shift|Control|Alt|AltGraph|Meta|CapsLock|Fn|OS)$/.test(event.key)) log.strokes = [...log.strokes.slice(-2), event]
+}
+function sequenceApplies(spec, strokes, event, keyMappings) {
+  if (event[EARLY_KEY]) return false
+  logStroke(event)
+  const tail = sequenceLog.strokes.slice(-strokes.length)
+  if (tail.at(-1) !== event || tail.length < strokes.length) return false
+  const within = spec?.within ?? SEQUENCE_WITHIN_MS
+  const fired = tail.every(
+    (stroke, i) => strokeApplies(spec, strokes[i], stroke, keyMappings) && (i === 0 || stroke.timeStamp - tail[i - 1].timeStamp <= within),
+  )
+  if (fired) sequenceLog.done = true
+  return fired
+}
+export function __resetShortcutSequencesForTest() {
+  sequenceLog.strokes = []
+  sequenceLog.done = false
+  sequenceLog.listening = false
+}
+
+// A shortcut record keeps a bare `on: "keydown"`, so bindingMatches lets every
+// keydown through and this check, per record, picks the chord (or the
+// sequence's last stroke) that fired.
+function shortcutApplies(spec, event, keyMappings) {
+  const strokes = shortcutKeys(spec).split(" ")
+  return strokes.length > 1 ? sequenceApplies(spec, strokes, event, keyMappings) : strokeApplies(spec, strokes[0], event, keyMappings)
+}
+
+// Issue #491: a delete/backspace key filter outside shortcut: (Stimulus's
+// default map lacks both keys) renders a BARE descriptor, so Stimulus has not
+// filtered the key: the client must. on() keeps the filter in its key param;
+// the helper writes it canonical (lowercase, the key last).
+const LIBRARY_KEY_FILTER = /^key(down|up|press)\.([a-z]+\+)*(delete|backspace)$/
+// A trigger whose shortcut or key param misses this keydown — a complete no-op.
+function triggerMisses(event, keyMappings) {
+  const { shortcut, key } = event.params ?? {}
+  return (shortcut != null && !shortcutApplies(shortcut, event, keyMappings)) || (key != null && !keyFilterMatches(String(key), event, keyMappings))
 }
 
 // Parse data-reactive-ops-param into binding records. Stimulus typecasts a
@@ -2304,15 +2372,18 @@ function parseBindingRecords(raw) {
 // (issue #303). Only a LEGACY record (no `on` by
 // construction) matches everything; any other record without a descriptor is
 // malformed and never matches (default-deny). `keyMappings === null` skips the
-// key filter (the caller's single-candidate shortcut).
+// key filter (the caller's single-candidate shortcut) — except a
+// delete/backspace filter (issue #491), which Stimulus never saw.
 function bindingMatches(record, event, keyMappings) {
   if (record.legacy) return true
   const on = record.on
   if (typeof on !== "string" || on === "") return false
-  const dot = on.indexOf(".")
+  // Like Stimulus, a dot is a key filter on a key event only ("panel.opened"
+  // is an event name).
+  const dot = /^key(down|up|press)\./.test(on) ? on.indexOf(".") : -1
   if (event.type !== (dot < 0 ? on : on.slice(0, dot))) return false
   if (Boolean(record.window) !== isWindow(event.currentTarget)) return false
-  return dot < 0 || keyMappings === null || keyFilterMatches(on.slice(dot + 1), event, keyMappings)
+  return dot < 0 || (keyMappings === null && !LIBRARY_KEY_FILTER.test(on)) || keyFilterMatches(on.slice(dot + 1), event, keyMappings)
 }
 
 // Issue #346: a record's `detail` lists top-level keys of event.detail and the
@@ -2354,8 +2425,7 @@ function onceBindingSpent(controller, event, record) {
     spent = new Set()
     byOwner.set(owner, spent)
   }
-  const raw = event.params?.ops
-  const attr = owner === globalThis.window ? `${typeof raw === "string" ? raw : JSON.stringify(raw ?? null)}|` : ""
+  const attr = owner === globalThis.window ? `${opsKey(event.params?.ops)}|` : ""
   const key = attr + JSON.stringify(record)
   if (spent.has(key)) return true
   spent.add(key)
@@ -2373,10 +2443,12 @@ function onceBindingSpent(controller, event, record) {
 // binding, so it is compared by its JSON). Two elements in one root carrying
 // byte-identical window-bound records run once — the same ops, applied once.
 const ranBindings = new WeakMap()
+// An element's ops attr as one string: Stimulus typecasts a lone record to an
+// object (compared by its JSON), several stay the raw string.
+const opsKey = (raw) => (typeof raw === "string" ? raw : JSON.stringify(raw ?? null))
 function bindingsAlreadyRan(event, controller) {
   if (event === null || typeof event !== "object") return false
-  const raw = event.params?.ops
-  const key = typeof raw === "string" ? raw : JSON.stringify(raw ?? null)
+  const key = opsKey(event.params?.ops)
   let byController = ranBindings.get(event)
   if (!byController) {
     byController = new WeakMap()
@@ -3123,9 +3195,11 @@ function earlyOnceSwallows(event, method, keyMappings, root) {
   // A window-bound replay is owned by its ROOT: another root's binding on the
   // same window event is not it (issue #303).
   const owner = win ? root : event?.currentTarget
-  const replayed = takeEarlyReplay(event, owner, win ? `@${method}` : method)
-  const spent = spentEarlyOnce.get(owner)
+  // A window mark also names its element by the params Stimulus reads off it
+  // (issue #491): the root owns every element's window bindings.
   const params = win && JSON.stringify(event.params)
+  const replayed = takeEarlyReplay(event, owner, win ? `@${method}${params}` : method)
+  const spent = spentEarlyOnce.get(owner)
   for (const entry of spent?.values() ?? []) {
     if (!entry.armed || entry.method !== method || entry.type !== event.type || Boolean(entry.win) !== win) continue
     if (win && entry.params !== params) continue
@@ -3728,6 +3802,10 @@ export default class extends Controller {
     const tokens = (el.getAttribute("data-action") ?? "").split(/\s+/)
     // A window-bound entry belongs to this root, not to `el` (issue #303).
     const owner = win ? this.element : el
+    // A window mark names its element by its params, as earlyOnceSwallows reads them.
+    const params = win ? JSON.stringify(replay.params) : ""
+    const method = win ? `@runOps${params}` : "runOps"
+    let ranOps = false
     for (const desc of descs) {
       if (!tokens.includes(desc.token)) continue
       if (desc.filter && !keyFilterMatches(desc.filter, event, keyMappings)) continue
@@ -3739,9 +3817,31 @@ export default class extends Controller {
       // The original may still be propagating (issue #274): its live arrival at
       // `el` — or at the window, for a window-bound entry — must not run this
       // binding again (earlyOnceSwallows).
-      markEarlyReplay(event, owner, win ? `@${desc.method}` : desc.method)
-      if (desc.method === "runOps") this.runOps(replay)
-      else this.dispatch(replay)
+      if (desc.method === "runOps") {
+        ranOps = true
+        this.runOps(replay)
+      } else {
+        markEarlyReplay(event, owner, win ? `@dispatch${params}` : "dispatch")
+        this.dispatch(replay)
+      }
+    }
+    // One runOps runs every record the event fires, so a replay stands for
+    // every live runOps call on `el`: one per runOps token Stimulus hears it on
+    // — key filter matched under the app's key mappings — not one per queued
+    // descriptor. early.js leaves out a descriptor whose records all miss (a
+    // bare keydown's delete/backspace record on Enter, issue #491; a within:
+    // miss, #442) that Stimulus still calls.
+    if (ranOps) {
+      for (const token of tokens) {
+        const match = /^(?:(key(?:down|up|press))(?:\.([\w+]+))?|([^@>]+))(@window)?->reactive#runOps/.exec(token)
+        if (
+          match &&
+          (match[1] ?? match[3]) === event.type &&
+          !!match[4] === !!win &&
+          (!match[2] || keyFilterMatches(match[2], event, keyMappings))
+        )
+          markEarlyReplay(event, owner, method)
+      }
     }
   }
 
@@ -3785,19 +3885,21 @@ export default class extends Controller {
   // a per-controller promise makes each dispatch wait for the previous one, so
   // it always uses the freshest token.
   dispatch(event) {
+    // A shortcut (issue #357) that is the other platform's twin, or pressed
+    // in a field the user is typing in, is a complete no-op: the native
+    // default (text undo) proceeds and nothing is announced. So is a key a
+    // delete/backspace filter (issue #491) does not name. Checked FIRST, even
+    // before a hand-over to another root: a delete/backspace shortcut (issue
+    // #366), a key sequence and a delete/backspace filter (issue #491) bind a
+    // bare keydown, so every key the user presses lands here.
+    if (triggerMisses(event, this.application?.schema?.keyMappings)) return
     // Issue #410: a client-only root has no action of its own — a server
     // trigger inside it belongs to the token-bearing root above. FIRST, so that
     // root runs every check below with its own element.
     if (event.params?.action && event.params.action !== LAZY_MATERIALIZE_ACTION && this.#clientOnly()) {
       return this.#forwardToServerRoot(event)
     }
-    // A shortcut (issue #357) that is the other platform's twin, or pressed
-    // in a field the user is typing in, is a complete no-op: the native
-    // default (text undo) proceeds and nothing is announced. Checked FIRST: a
-    // delete/backspace shortcut (issue #366) binds a bare window keydown, so
-    // every key the user presses lands here.
     const shortcut = event.params?.shortcut
-    if (shortcut != null && !shortcutApplies(shortcut, event, this.application?.schema?.keyMappings)) return
     // A :once trigger already replayed on connect (issue #273) is spent.
     if (earlyOnceSwallows(event, "dispatch", this.application?.schema?.keyMappings, this.element)) return
     // `window` (renamed: never shadow the global) and `outside` are the event-
@@ -3991,10 +4093,9 @@ export default class extends Controller {
     if (controller) return controller.dispatch(event)
     // Held past this event's dispatch: cancel its native default NOW, by
     // dispatch()'s own rule, or a submit/link would act before the request.
+    // (A shortcut or key filter that does not apply never gets here: dispatch()
+    // returned before handing the event over.)
     const { shortcut, window: windowBound, optimistic, prevent } = event.params
-    // A shortcut that does not apply (the other twin, a field, a key handled
-    // first) is neither prevented nor held, as dispatch() would leave it.
-    if (shortcut != null && !shortcutApplies(shortcut, event, this.application?.schema?.keyMappings)) return
     const target = event.currentTarget ?? event.target
     if ((shortcut != null || (!windowBound && prevent !== false)) && !this.#keepsNativeToggle(optimistic, target))
       preventTrigger(event, shortcut)
@@ -4017,8 +4118,10 @@ export default class extends Controller {
     // did not fire bails before any bookkeeping: a delete/backspace shortcut
     // (issue #366) binds a bare window keydown that hears every key. Several
     // records are checked one by one below.
+    // So does a lone delete/backspace record (issue #491) on another key.
     const lone = event.params?.ops
     if (lone?.shortcut != null && !shortcutApplies(lone.shortcut, event, this.application?.schema?.keyMappings)) return
+    if (LIBRARY_KEY_FILTER.test(lone?.on) && !bindingMatches(lone, event, this.application?.schema?.keyMappings)) return
     if (earlyOnceSwallows(event, "runOps", this.application?.schema?.keyMappings, this.element)) return
     if (bindingsAlreadyRan(event, this)) return
     const params = event.params ?? {}
@@ -4032,15 +4135,19 @@ export default class extends Controller {
     // schema keys included), so a lone candidate on type + window-boundness
     // runs without a second key check; several same-type candidates are told
     // apart by their key filters, read through the app's Stimulus schema.
+    // A delete/backspace record (issue #491) binds a BARE descriptor that hears
+    // every key, so then no candidate's filter was applied by Stimulus.
+    const bare = records.some((record) => LIBRARY_KEY_FILTER.test(record.on))
     const candidates = records.filter((record) => bindingMatches(record, event, null))
     const matching =
-      candidates.length <= 1
+      candidates.length <= 1 && !bare
         ? candidates
         : candidates.filter((record) => bindingMatches(record, event, this.application?.schema?.keyMappings))
     if (matching.length === 0 && records.length > 0) {
       // Issue #271: a hand-edited attr or a descriptor the matcher doesn't
-      // know. Verbose gate only (the devtools feature dedupes).
-      if (this.#verboseEnabled()) {
+      // know. Verbose gate only (the devtools feature dedupes). Not a key a
+      // delete/backspace record's bare descriptor heard (issue #491).
+      if (this.#verboseEnabled() && !bare) {
         if (__SPLIT__) this.#devtools((devtools) => devtools.noBinding(this, event))
         else devtoolsFeature.noBinding(this, event)
       }

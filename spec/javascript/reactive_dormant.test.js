@@ -341,6 +341,128 @@ test("a live binding the replay did not run is not swallowed", async () => {
   expect(seen).toEqual(["save", "save"])
 })
 
+// Issue #491: early.js queues only the descriptors whose records fire (a bare
+// keydown's backspace record misses Enter), but Stimulus calls runOps once per
+// runOps token that hears the key. The replay covers every such live call.
+test("a waking key replayed once is not run again by a sibling runOps descriptor that also hears it", async () => {
+  const records = `${JSON.stringify({ on: "keydown.enter", ops: [["toggle_class", { to: "@root", classes: ["open"] }]] })} ${JSON.stringify({ on: "keydown.backspace", ops: [] })}`
+  const root = await mount(`
+    <div id="menu" data-reactive-dormant="reactive">
+      <input data-action="keydown.enter->reactive#runOps keydown->reactive#runOps" data-reactive-ops-param='${records}'>
+    </div>`)
+  const input = root.querySelector("input")
+  const event = new window.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })
+  input.dispatchEvent(event)
+  const controller = realConnect(root)
+  expect(root.classList.contains("open")).toBe(true)
+
+  // Stimulus now calls runOps for both tokens with the original event.
+  Object.defineProperty(event, "currentTarget", { value: input, configurable: true })
+  Object.defineProperty(event, "params", { value: { ops: input.getAttribute("data-reactive-ops-param") }, configurable: true })
+  controller.runOps(event)
+  controller.runOps(event)
+  expect(root.classList.contains("open")).toBe(true)
+})
+
+test("the same for a window-bound Escape beside a window delete/backspace record", async () => {
+  const records = `${JSON.stringify({ on: "keydown.esc", window: true, ops: [["toggle_class", { to: "@root", classes: ["open"] }]] })} ${JSON.stringify({ on: "keydown.backspace", window: true, ops: [] })}`
+  const root = await mount(`
+    <div id="menu" data-reactive-dormant="reactive">
+      <span data-action="keydown.esc@window->reactive#runOps keydown@window->reactive#runOps" data-reactive-ops-param='${records}'></span>
+    </div>`)
+  const span = root.querySelector("span")
+  const event = new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+  document.body.dispatchEvent(event)
+  const controller = realConnect(root)
+  expect(root.classList.contains("open")).toBe(true)
+
+  Object.defineProperty(event, "currentTarget", { value: window, configurable: true })
+  Object.defineProperty(event, "params", { value: { ops: span.getAttribute("data-reactive-ops-param") }, configurable: true })
+  controller.runOps(event)
+  controller.runOps(event)
+  expect(root.classList.contains("open")).toBe(true)
+})
+
+// A window mark belongs to the root, so it must also name the element: an
+// earlier element whose live runOps calls the replay never covered (two key
+// sequences early.js did not queue) must not spend the Escape element's mark.
+test("an earlier element's dropped window records do not spend another element's replay mark", async () => {
+  const seq = (keys) => JSON.stringify({ on: "keydown", window: true, ops: [], shortcut: keys }).replaceAll(" ", "\\u0020")
+  const sequences = `${seq("g i")} ${seq("g a")}`
+  const escape = JSON.stringify({ on: "keydown.esc", window: true, ops: [["toggle_class", { to: "@root", classes: ["open"] }]] })
+  const root = await mount(`
+    <div id="menu" data-reactive-dormant="reactive">
+      <span id="seq" data-action="keydown@window->reactive#runOps keydown@window->reactive#runOps" data-reactive-ops-param='${sequences}'></span>
+      <span id="esc" data-action="keydown.esc@window->reactive#runOps" data-reactive-ops-param='${escape}'></span>
+    </div>`)
+  const event = new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+  document.body.dispatchEvent(event)
+  const controller = realConnect(root)
+  expect(root.classList.contains("open")).toBe(true)
+
+  // Stimulus's window listener, in binding order: #seq's first token, #esc, #seq's second.
+  const live = (el) => {
+    Object.defineProperty(event, "currentTarget", { value: window, configurable: true })
+    Object.defineProperty(event, "params", { value: { ops: JSON.parse(JSON.stringify(stimulusOps(el))) }, configurable: true })
+    controller.runOps(event)
+  }
+  live(root.querySelector("#seq"))
+  live(root.querySelector("#esc"))
+  live(root.querySelector("#seq"))
+  expect(root.classList.contains("open")).toBe(true)
+})
+
+// Stimulus's typecast of data-reactive-ops-param: a lone record becomes an
+// object, several stay the raw string.
+function stimulusOps(el) {
+  const raw = el.getAttribute("data-reactive-ops-param")
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return raw
+  }
+}
+
+// The same for on(): a window @dispatch mark names its element by its params.
+// An outside: trigger early.js never queues must not spend the mark of the
+// window trigger it replayed (and must itself still run).
+test("a window dispatch replay mark is not spent by another element's live window dispatch", async () => {
+  const root = await mount(`
+    <div id="panel" data-reactive-dormant="reactive">
+      <span id="out" data-action="click@window->reactive#dispatch" data-reactive-action-param="close" data-reactive-params-param="{}" data-reactive-outside-param="true" data-reactive-window-param="true"></span>
+      <span id="track" data-action="click@window->reactive#dispatch" data-reactive-action-param="track" data-reactive-params-param="{}" data-reactive-window-param="true"></span>
+    </div>`)
+  const seen = countDispatches(root)
+  const event = click(document.body)
+  const controller = realConnect(root)
+  expect(seen).toEqual(["track"])
+
+  // Stimulus's window listener, in binding order: #out, then #track.
+  for (const id of ["out", "track"]) {
+    Object.defineProperty(event, "currentTarget", { value: window, configurable: true })
+    Object.defineProperty(event, "params", { value: stimulusParams(root.querySelector(`#${id}`)), configurable: true })
+    controller.dispatch(event)
+  }
+  expect(seen).toEqual(["track", "close"])
+})
+
+// Stimulus's param reader: every data-reactive-*-param, JSON-typecast, camelized.
+function stimulusParams(el) {
+  const params = {}
+  for (const { name, value } of Array.from(el.attributes)) {
+    const match = /^data-reactive-(.+)-param$/.exec(name)
+    if (!match) continue
+    let typed
+    try {
+      typed = JSON.parse(value)
+    } catch {
+      typed = value
+    }
+    params[match[1].replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase())] = typed
+  }
+  return params
+}
+
 test("the same goes for an on_client trigger", async () => {
   const root = await mount(`
     <div id="menu" data-reactive-dormant="reactive">

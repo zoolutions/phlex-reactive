@@ -59,6 +59,11 @@ class DemosController < ActionController::Base
     render_component ShortcutListComponent.new
   end
 
+  # Issue #491: the g n sequence follows a Turbo link to the next page.
+  def shortcut_sequences
+    render_component ShortcutSequenceComponent.new(page: params[:page].to_i)
+  end
+
   # Issue #274 + #276: a dormant reactive_lazy(on:) event shell as the page's
   # only reactive root — no client until the panel opens, then one request.
   def dormant_lazy
@@ -738,6 +743,15 @@ class DemosController < ActionController::Base
   def click_op
     arrived = params[:arrived].presence_in(%w[link form wrapped])
     render html: render_to_string(ClickOpComponent.new(arrived:), layout: false).html_safe, layout: true
+  end
+
+  # Issue #494: an on + on_client(:click) button in a native form, combined by
+  # reactive_mix (?merge=mix renders plain mix); ?submitted= says the form went.
+  def mixed_click
+    merge = params[:merge].presence_in(%w[mix]) || "reactive_mix"
+    submitted = helpers.tag.p(params[:submitted].present? ? "submitted" : "not submitted", data: { testid: "submitted" })
+    html = render_to_string(MixedClickComponent.new(merge:), layout: false).html_safe
+    render html: submitted + html, layout: true
   end
 
   # Issue #433: on_client(:drop, ..., prevent: false) and on(:track, event:
