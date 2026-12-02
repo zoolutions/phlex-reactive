@@ -45,7 +45,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **perf: the listnav keypress and the filter keystroke cost a little more
   (#492).** Skipping options under a hidden ancestor, clearing the highlight
   from every option, and probing for a `highlight: :first` input add ~5 µs to
-  an Arrow key and a keystroke over 200 options, and ~2–4 µs to a filter
+  an Arrow key and a keystroke over 200 options, and ~2–10 µs to a filter
   root's connect (happy-dom, `rake bench:client`, which gains a listnav bench
   and a filter-root connect shape). See the performance page.
 

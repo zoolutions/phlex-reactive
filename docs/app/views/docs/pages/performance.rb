@@ -1074,10 +1074,10 @@ module Views
                   plain 'options under a hidden ancestor and clears the highlight from every option, and '
                   plain 'each keystroke probes once for a '
                   code { 'highlight: :first' }
-                  plain ' input. With one, a keystroke also re-syncs the highlight (~180 µs, about one '
+                  plain ' input. With one, a keystroke also re-syncs the highlight (~180–200 µs, about one '
                   plain 'key move more). A plain filter root pays the same probe at connect: 2,000 of them '
-                  plain 'connect and disconnect in ~59 ms, up from ~51–56 ms. Per-keystroke and per-root '
-                  plain 'costs, method-level; a real browser runs the same queries well under them.'
+                  plain 'connect and disconnect in ~59–78 ms, up from ~51–57 ms. Per-keystroke and per-root '
+                  plain 'costs, method-level, measured on a loaded machine.'
                 end
                 li do
                   strong { 'engine-relative. ' }
