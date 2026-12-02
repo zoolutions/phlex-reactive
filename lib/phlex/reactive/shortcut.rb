@@ -56,7 +56,8 @@ module Phlex
       # last, as the client and phlex/reactive/early read it — or nil for any
       # other event. A filter naming a second key raises.
       def self.library_key_event(event)
-        return unless event.start_with?(*KEY_EVENTS)
+        # "key" first: a click or input event leaves at one cheap check (on() is a hot path).
+        return unless event.start_with?("key") && event.start_with?(*KEY_EVENTS)
 
         type, filter = event.to_s.split(".", 2)
         tokens = filter.downcase.split("+")
