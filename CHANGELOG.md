@@ -24,6 +24,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   single chord and `once:` raise at render. A single chord's markup is
   unchanged.
 
+### Changed
+
+- **Phlex 3.0.0.beta2.** The gem's own bundle tracks phlex and phlex-rails
+  3.0.0.beta2, and an app opting into Phlex 3 asks for
+  `gem "phlex-rails", "3.0.0.beta2"`. Beta2 registers phlex-rails' reload
+  callbacks only where the app reloads (yippee-fun/phlex-rails#359), so the
+  dummy app's production config no longer turns the Phlex compiler off: the
+  Ractorize lane boots and runs `ractorize!` with components compiled.
+
 ### Fixed
 
 - **`keydown.delete` / `keydown.backspace` on an element-bound binding (#491).**
@@ -55,15 +64,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   carries one action param). The README and docs use `reactive_mix` wherever
   two binding hashes meet on one element; existing `mix` calls render as
   before.
-
-### Changed
-
-- **Phlex 3.0.0.beta2.** The gem's own bundle tracks phlex and phlex-rails
-  3.0.0.beta2, and an app opting into Phlex 3 asks for
-  `gem "phlex-rails", "3.0.0.beta2"`. Beta2 registers phlex-rails' reload
-  callbacks only where the app reloads (yippee-fun/phlex-rails#359), so the
-  dummy app's production config no longer turns the Phlex compiler off: the
-  Ractorize lane boots and runs `ractorize!` with components compiled.
 
 ## [0.19.2] - 2026-12-01
 
