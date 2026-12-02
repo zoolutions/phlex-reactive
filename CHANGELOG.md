@@ -33,7 +33,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   other key is a complete no-op, and `prevent: false` keeps Backspace's
   character removal. `phlex/reactive/early` matches it the same way before the
   controller connects, so typing in the field is never prevented. `once:` on
-  such a binding, or a filter naming a second key, raises.
+  such a binding, or a filter naming a second key or repeating a modifier,
+  raises.
 - **`on_client` on an event whose name has a dot (`"panel.opened"`) never ran
   (#491).** The client read the dot as a key filter on every event; like
   Stimulus, it now does so on `keydown`/`keyup`/`keypress` only.
