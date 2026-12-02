@@ -369,7 +369,7 @@ module Views
               rake bench           # the micro-benchmark suite (alias for bench:micro)
               rake bench:micro     # render, reactive_token, verify/sign, coerce_params — isolates each method
               rake bench:request   # end-to-end POST /reactive/actions through the full Rack stack
-              rake bench:client    # the client hot paths (extractToken, collectFields, recompute, runOps, connect, debounced input) via bun
+              rake bench:client    # the client hot paths (extractToken, collectFields, recompute, runOps, connect, debounced input, listnav) via bun
               rake bench:one[render]  # a single micro-bench by name
             SHELL
             DocsUI::Prose() do
@@ -1066,6 +1066,18 @@ module Views
                   code { 'collectFields' }
                   plain ' runs once per dispatch, so this is dominated by the dispatch overhead and the '
                   plain 'fast path does not move it out of noise.'
+                end
+                li do
+                  strong { 'engine-relative. ' }
+                  plain 'The listnav over 200 filtered options (issue #492): an Arrow key ~68 µs, a filter '
+                  plain 'keystroke ~90 µs over happy-dom, up from ~63 µs and ~85 µs: the keypress now skips '
+                  plain 'options under a hidden ancestor and clears the highlight from every option, and '
+                  plain 'each keystroke probes once for a '
+                  code { 'highlight: :first' }
+                  plain ' input. With one, a keystroke also re-syncs the highlight (~180 µs, about one '
+                  plain 'key move more). A plain filter root pays the same probe at connect: 2,000 of them '
+                  plain 'connect and disconnect in ~59 ms, up from ~51–56 ms. Per-keystroke and per-root '
+                  plain 'costs, method-level; a real browser runs the same queries well under them.'
                 end
                 li do
                   strong { 'engine-relative. ' }

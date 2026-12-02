@@ -42,6 +42,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **perf: the listnav keypress and the filter keystroke cost a little more
+  (#492).** Skipping options under a hidden ancestor, clearing the highlight
+  from every option, and probing for a `highlight: :first` input add ~5 µs to
+  an Arrow key and a keystroke over 200 options, and ~2–4 µs to a filter
+  root's connect (happy-dom, `rake bench:client`, which gains a listnav bench
+  and a filter-root connect shape). See the performance page.
 - **Phlex 3.0.0.beta2.** The gem's own bundle tracks phlex and phlex-rails
   3.0.0.beta2, and an app opting into Phlex 3 asks for
   `gem "phlex-rails", "3.0.0.beta2"`. Beta2 registers phlex-rails' reload
