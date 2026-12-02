@@ -617,7 +617,8 @@ module Phlex
         #   button(**reactive_mix(on(:bump), on_client(:click, js.toggle("#panel")))) { "Bump" }
         #   input(type: "file", **reactive_mix(on_client(:change, op), on(:upload, event: "change")))
         #
-        # Only the top-level `type` is pulled out; everything else, nested
+        # Only the top-level `type` (a Symbol or a String key) is pulled out,
+        # and put back as :type; everything else, nested
         # data: included, goes through mix unchanged: class and data-action
         # still join (two identical descriptors stay two — the client runs a
         # repeated binding once), and the on_client records still space-join.
@@ -631,16 +632,18 @@ module Phlex
         # explicit `type:` after the bindings would give), never a joined one.
         def reactive_mix(*hashes)
           one_action!(hashes)
-          types = nil
+          types = []
           rest = hashes.map do
-            next it unless it.key?(:type)
+            next it unless it.key?(:type) || it.key?("type")
 
-            (types ||= []) << it[:type] unless it[:type].nil?
-            it.except(:type)
+            # A String "type" key is the same attribute: Phlex renders both.
+            types << it[:type] unless it[:type].nil?
+            types << it["type"] unless it["type"].nil?
+            it.except(:type, "type")
           end
           mixed = mix(*rest)
           # A type! override is already in `mixed` as :type (mix strips the bang).
-          return mixed if types.nil? || mixed.key?(:type)
+          return mixed if types.empty? || mixed.key?(:type)
 
           mixed[:type] = reactive_mix_type(types)
           mixed

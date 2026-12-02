@@ -102,6 +102,14 @@ RSpec.describe Phlex::Reactive::Component, "#reactive_mix" do
     expect(html).to include(%(type="datetime-local"))
   end
 
+  it "keeps one type when a hash spells the key as a String" do
+    Phlex::Reactive.verbose_errors = true
+    attrs = mixed(component.send(:on, :bump), { "type" => "button", "class" => "btn" })
+
+    expect(attrs).to include(type: "button", "class" => "btn")
+    expect(attrs).not_to have_key("type")
+  end
+
   it "ignores a nil type" do
     expect(mixed(component.send(:on, :bump), { type: nil })[:type]).to eq("button")
   end

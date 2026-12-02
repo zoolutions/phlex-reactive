@@ -8,7 +8,8 @@
 # * the menu roves focus among role=menuitem with Arrow/Home/End
 #   (reactive_listnav(focus: true));
 # * the root closes the menu on an outside click AND on Escape (focus back to
-#   the trigger) — two on_client bindings on one element, composed by mix.
+#   the trigger) — two on_client bindings on one element, composed by
+#   reactive_mix (mix that keeps one `type`, issue #494).
 class DisclosureMenuComponent < Phlex::HTML
   include Phlex::Reactive::Component
 

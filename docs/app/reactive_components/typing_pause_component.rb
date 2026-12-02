@@ -1,8 +1,9 @@
 # frozen_string_literal: true
 
 # Issue #393: on_client takes debounce:/throttle: like on. Two bindings on one
-# input compose through mix: the plain one runs on every keystroke, the
-# debounced one once, 500 ms after the last. No actions, no round trips.
+# input compose through reactive_mix (mix that keeps one `type`, issue #494):
+# the plain one runs on every keystroke, the debounced one once, 500 ms after
+# the last. No actions, no round trips.
 class TypingPauseComponent < Phlex::HTML
   include Phlex::Reactive::Component
 
