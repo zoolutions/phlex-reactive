@@ -22,6 +22,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   with `focus: true`, or any other value, raises. Without it the markup and
   the ARIA are unchanged.
 
+### Changed
+
+- **perf: the listnav keypress and the filter keystroke cost a little more
+  (#492).** Skipping options under a hidden ancestor, clearing the highlight
+  from every option, and probing for a `highlight: :first` input add ~5 µs to
+  an Arrow key and a keystroke over 200 options, and ~2–10 µs to a filter
+  root's connect (happy-dom, `rake bench:client`, which gains a listnav bench
+  and a filter-root connect shape). See the performance page.
+
 ### Fixed
 
 - **Listnav skips options under a hidden ancestor (#492).** An option counts
@@ -39,15 +48,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and shown again no longer comes back as a second highlight. Under
   `highlight: :first` a tag picked without a `reactive_filter` moves the
   highlight on too.
-
-### Changed
-
-- **perf: the listnav keypress and the filter keystroke cost a little more
-  (#492).** Skipping options under a hidden ancestor, clearing the highlight
-  from every option, and probing for a `highlight: :first` input add ~5 µs to
-  an Arrow key and a keystroke over 200 options, and ~2–10 µs to a filter
-  root's connect (happy-dom, `rake bench:client`, which gains a listnav bench
-  and a filter-root connect shape). See the performance page.
 
 ## [0.19.3] - 2026-12-02
 

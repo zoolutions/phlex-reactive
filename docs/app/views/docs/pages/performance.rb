@@ -985,7 +985,10 @@ module Views
                 plain ' over 2,000 roots (a lifecycle-cycle cost, not connect alone: what every root '
                 plain 'pays once, and the one place a feature module adds work per root, issue #275), and '
                 plain '1,000 debounced keystrokes on one field (each re-arms the timer the page-wide '
-                plain 'pending-debounce count tracks, issue #475). '
+                plain 'pending-debounce count tracks, issue #475), and the listnav over 200 filtered '
+                plain 'options: an Arrow key and a filter keystroke, plain and with '
+                code { 'highlight: :first' }
+                plain ' (issue #492). '
                 plain 'All are driven through the '
                 strong { "controller's public surface" }
                 plain ' ('

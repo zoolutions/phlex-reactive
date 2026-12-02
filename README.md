@@ -2948,7 +2948,8 @@ stays a real signed action, and the highlight is never shipped as trusted state.
 An option counts only while it **and every ancestor up to the root** are
 visible: an option in a group a `reactive_show` (or anything else) has
 `hidden` is skipped by the arrows and never picked by Enter. A key an IME is
-composing with (its Enter commits the composition) is never a listnav key.
+composing with (its Enter commits the composition) is never a listnav key:
+not the arrows, not Enter, not Escape.
 
 **Highlight the first option — `highlight: :first`.** A results list is
 expected to open its top match on "type, Enter". Opt in and the first
@@ -2960,9 +2961,11 @@ input(name: "q", role: "combobox", **reactive_listnav(highlight: :first))
 ```
 
 - A highlight the user moved with the arrows stays while its option is
-  visible; once the query **value** changes it goes back to the first option,
-  and so does a morph that re-renders the options (the server's render does
-  not carry the client's highlight).
+  visible. The query **value** having changed sends it back to the first
+  option at the next sync — the `reactive_filter` pass on that keystroke, or
+  the morph or stream a server search answers with (a bare `reactive_listnav`
+  does not listen to the input itself) — and so does a morph that re-renders
+  the options (the server's render does not carry the client's highlight).
 - The highlight is announced to assistive technology: the option gets
   `aria-selected="true"` and the input's `aria-activedescendant` names its id
   (an id is generated when the option has none); both go with the highlight.

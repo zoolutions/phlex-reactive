@@ -525,3 +525,23 @@ test("a tag picked without a filter moves the highlight: :first highlight on", a
   expect(selected()).toEqual(["Banana"])
   expect(input().getAttribute("aria-activedescendant")).toBe(option("Banana").id)
 })
+
+test("Escape an IME is composing with clears nothing", async () => {
+  const controller = await mount({ first: false })
+  controller.listnavNext(key())
+
+  controller.listnavClose({ ...key(), isComposing: true })
+
+  expect(highlighted()).toEqual(["Apple"])
+})
+
+test("a hidden root's options are not navigable", async () => {
+  const controller = await mount({ first: false })
+  document.getElementById("r").hidden = true
+
+  const down = key()
+  controller.listnavNext(down)
+
+  expect(highlighted()).toEqual([])
+  expect(down.defaultPrevented).toBe(false)
+})

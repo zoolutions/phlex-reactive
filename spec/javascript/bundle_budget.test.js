@@ -270,8 +270,9 @@ const SLACK = 250
 // into a client-only root re-runs the bindings' seeds, one option query per key) 64 B: 45,300 B; the
 // second pass (the listnav sync read live, once per task, for every bindings root) 2 B: 45,302 B; the
 // third (a root without a highlight: :first input returns after one probe) 17 B: 45,319 B.
-// On top of #491 (45,398 B), #492 adds 498 B: 45,896 B.
-const BUNDLE_GZIP_CEILING = 45_896
+// On top of #491 (45,398 B), #492 adds 498 B: 45,896 B; its review fixes (no stream reseed twice on a lazy
+// shell, Escape's IME guard, a hidden root) 51 B: 45,947 B.
+const BUNDLE_GZIP_CEILING = 45_947
 const TARGET_BUNDLE_GZIP = 22_700
 // The split core (the runtime + the import table). The monolith was 22,272 B;
 // phase 1 (the loader) brought it to 22,787 B, phase 2 (persist + editors
@@ -374,8 +375,8 @@ const TARGET_BUNDLE_GZIP = 22_700
 // Issue #492 (the listnav highlight write, sync, Home/End caret rule, modified Enter, hidden
 // ancestors, ARIA and the bindings marker) adds 389 B: 21,632 B; its validation fixes 38 B: 21,670 B;
 // the second pass saves 3 B: 21,667 B; the third adds 10 B: 21,677 B.
-// On top of #491 (21,835 B), #492 adds 428 B: 22,263 B.
-const CORE_GZIP_CEILING = 22_263
+// On top of #491 (21,835 B), #492 adds 428 B: 22,263 B; its review fixes 1 B: 22,264 B.
+const CORE_GZIP_CEILING = 22_264
 const FEATURE_GZIP_CEILINGS = {
   // Issue #319 (bulk selection) took it from 5,360 B to 5,967 B; its review
   // fixes to 6,015 B. Issue #310 (listeners and seeds as closures, no
@@ -407,8 +408,8 @@ const FEATURE_GZIP_CEILINGS = {
   // Issue #492 (the highlight: :first seed, the listnav re-sync after a filter or tags pass) to 8,662 B;
   // its validation fixes (a stream into a client-only root re-runs the seeds) to 8,709 B; the second
   // pass (the listnav sync read live and once per task) to 8,712 B; the third (a filter root's own
-  // seed asks for it) to 8,719 B.
-  "features/bindings": 8_719,
+  // seed asks for it) to 8,719 B; its review fix (no second stream reseed on a lazy shell) to 8,762 B.
+  "features/bindings": 8_762,
   // Issue #336 (render a defer reply now) takes it from 2,845 B to 2,974 B.
   // Issue #464 (a failed defer noted in the busy window) to 2,995 B.
   "features/defer": 2_995,
@@ -566,8 +567,9 @@ const FEATURE_GZIP_CEILINGS = {
 // Issue #492 (listnav highlight: :first and ARIA, +389 B core, +41 B bindings) 54,942 B; its
 // validation fixes (+38 B core, +47 B bindings) 55,027 B; the second pass (-3 B core, +3 B bindings) 55,027 B;
 // the third (+10 B core, +7 B bindings) 55,044 B.
-// On top of #491 (55,104 B), #492 (+428 B core, +98 B bindings) 55,630 B.
-const SPLIT_TOTAL_GZIP_CEILING = 55_630
+// On top of #491 (55,104 B), #492 (+428 B core, +98 B bindings) 55,630 B; its review fixes
+// (+1 B core, +43 B bindings) 55,674 B.
+const SPLIT_TOTAL_GZIP_CEILING = 55_674
 // The maintainer's target for the core. Asserted as the ratchet when met.
 const TARGET_CORE_GZIP = 10 * 1024
 

@@ -4381,6 +4381,7 @@ export default class extends Controller {
   }
 
   listnavClose(event) {
+    if (imeComposing(event)) return
     this.#listnavHighlight(this.#listnavTrigger(event), this.#listnavAll(event))
   }
 
@@ -4494,13 +4495,14 @@ export default class extends Controller {
   // `hidden` toggle) removes a row from the keyboard path too, so an Arrow can't
   // highlight — and Enter can't pick — an invisible option. So is an option
   // under a hidden ancestor up to the root (issue #492: a group a reactive_show
-  // hid): a walk of parentElement up to the root, cheaper than a probe for any
-  // hidden element, which is a full traversal of the root.
+  // hid) or under a hidden root: a walk of parentElement up to the root and
+  // the root itself, cheaper than a probe for any hidden element, which is a
+  // full traversal of the root.
   // `all` is #listnavAll's list when the caller has it already.
   #listnavOptions(event, all = this.#listnavAll(event)) {
     const root = this.element
     return all.filter((el) => {
-      for (let node = el; node && node !== root; node = node.parentElement) {
+      for (let node = el; node; node = node === root ? null : node.parentElement) {
         if (node.hidden) return false
       }
       return true

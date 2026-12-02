@@ -13,6 +13,7 @@ class LinkPickerComponent < ApplicationComponent
   def view_template
     div(**mix(reactive_root(id: "link-picker", data: { testid: "link-picker" }), reactive_filter(:q))) do
       input(name: "q", type: "search", role: "combobox", autocomplete: "off", aria_controls: "link-picker-list",
+        aria_expanded: "true",
         **mix(reactive_listnav(highlight: :first), data: { testid: "link-query" }))
       ul(id: "link-picker-list", role: "listbox") do
         ITEMS.each do |item|

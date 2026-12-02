@@ -242,11 +242,12 @@ export function connect(controller, core) {
   listen(c, "input", (event) => editableEmptied(c, event))
 
   // A stream that rendered into the root (issue #356) re-runs the seeds and
-  // wires what it brought. The runtime does that for a token root (its
-  // root listener calls reseed); a client-only root has no such listener, so
+  // wires what it brought. The runtime does that for a token root and a lazy
+  // shell (its root listener calls reseed; the shell markers below are the
+  // runtime's deferNeeded); a client-only root has no such listener, so
   // without this its filter, show bindings and listnav highlight (issue #492)
   // would go stale under a stream.
-  if (c.root.getAttribute?.("data-reactive-token-value") == null) {
+  if (["token-value", "defer-token", "defer-src", "lazy-on", "lazy-visible"].every((m) => c.root.getAttribute?.(`data-reactive-${m}`) == null)) {
     listen(c, "reactive:streamed", () => reseed(controller))
   }
 }

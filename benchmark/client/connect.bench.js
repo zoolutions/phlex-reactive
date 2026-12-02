@@ -56,8 +56,13 @@ function buildRoots(shape) {
   return controllers
 }
 
-// Async: a bindings root's listnav sync runs in a microtask after connect.
-async function cycle(controllers) {
+function cycle(controllers) {
+  for (const controller of controllers) controller.connect()
+  for (const controller of controllers) controller.disconnect()
+}
+
+// A bindings root's listnav sync runs in a microtask after connect: let it run.
+async function cycleSettled(controllers) {
   for (const controller of controllers) controller.connect()
   await Promise.resolve()
   for (const controller of controllers) controller.disconnect()
@@ -72,5 +77,5 @@ group(`connect + disconnect, ${ROOTS} roots`, () => {
   bench("2,000 bare roots", () => cycle(bare))
   bench("2,000 5-field forms", () => cycle(form))
   bench("2,000 dirty-tracked 5-field forms", () => cycle(dirty))
-  bench("2,000 filter roots (plain listnav, 5 options)", () => cycle(filter))
+  bench("2,000 filter roots (plain listnav, 5 options)", () => cycleSettled(filter))
 })
