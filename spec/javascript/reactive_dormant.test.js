@@ -383,6 +383,46 @@ test("the same for a window-bound Escape beside a window delete/backspace record
   expect(root.classList.contains("open")).toBe(true)
 })
 
+// A window mark belongs to the root, so it must also name the element: an
+// earlier element whose live runOps calls the replay never covered (two key
+// sequences early.js did not queue) must not spend the Escape element's mark.
+test("an earlier element's dropped window records do not spend another element's replay mark", async () => {
+  const seq = (keys) => JSON.stringify({ on: "keydown", window: true, ops: [], shortcut: keys }).replaceAll(" ", "\\u0020")
+  const sequences = `${seq("g i")} ${seq("g a")}`
+  const escape = JSON.stringify({ on: "keydown.esc", window: true, ops: [["toggle_class", { to: "@root", classes: ["open"] }]] })
+  const root = await mount(`
+    <div id="menu" data-reactive-dormant="reactive">
+      <span id="seq" data-action="keydown@window->reactive#runOps keydown@window->reactive#runOps" data-reactive-ops-param='${sequences}'></span>
+      <span id="esc" data-action="keydown.esc@window->reactive#runOps" data-reactive-ops-param='${escape}'></span>
+    </div>`)
+  const event = new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })
+  document.body.dispatchEvent(event)
+  const controller = realConnect(root)
+  expect(root.classList.contains("open")).toBe(true)
+
+  // Stimulus's window listener, in binding order: #seq's first token, #esc, #seq's second.
+  const live = (el) => {
+    Object.defineProperty(event, "currentTarget", { value: window, configurable: true })
+    Object.defineProperty(event, "params", { value: { ops: JSON.parse(JSON.stringify(stimulusOps(el))) }, configurable: true })
+    controller.runOps(event)
+  }
+  live(root.querySelector("#seq"))
+  live(root.querySelector("#esc"))
+  live(root.querySelector("#seq"))
+  expect(root.classList.contains("open")).toBe(true)
+})
+
+// Stimulus's typecast of data-reactive-ops-param: a lone record becomes an
+// object, several stay the raw string.
+function stimulusOps(el) {
+  const raw = el.getAttribute("data-reactive-ops-param")
+  try {
+    return JSON.parse(raw)
+  } catch {
+    return raw
+  }
+}
+
 test("the same goes for an on_client trigger", async () => {
   const root = await mount(`
     <div id="menu" data-reactive-dormant="reactive">

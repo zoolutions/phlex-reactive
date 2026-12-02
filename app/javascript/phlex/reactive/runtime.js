@@ -2412,8 +2412,7 @@ function onceBindingSpent(controller, event, record) {
     spent = new Set()
     byOwner.set(owner, spent)
   }
-  const raw = event.params?.ops
-  const attr = owner === globalThis.window ? `${typeof raw === "string" ? raw : JSON.stringify(raw ?? null)}|` : ""
+  const attr = owner === globalThis.window ? `${opsKey(event.params?.ops)}|` : ""
   const key = attr + JSON.stringify(record)
   if (spent.has(key)) return true
   spent.add(key)
@@ -2431,10 +2430,12 @@ function onceBindingSpent(controller, event, record) {
 // binding, so it is compared by its JSON). Two elements in one root carrying
 // byte-identical window-bound records run once — the same ops, applied once.
 const ranBindings = new WeakMap()
+// An element's ops attr as one string: Stimulus typecasts a lone record to an
+// object (compared by its JSON), several stay the raw string.
+const opsKey = (raw) => (typeof raw === "string" ? raw : JSON.stringify(raw ?? null))
 function bindingsAlreadyRan(event, controller) {
   if (event === null || typeof event !== "object") return false
-  const raw = event.params?.ops
-  const key = typeof raw === "string" ? raw : JSON.stringify(raw ?? null)
+  const key = opsKey(event.params?.ops)
   let byController = ranBindings.get(event)
   if (!byController) {
     byController = new WeakMap()
@@ -3181,7 +3182,9 @@ function earlyOnceSwallows(event, method, keyMappings, root) {
   // A window-bound replay is owned by its ROOT: another root's binding on the
   // same window event is not it (issue #303).
   const owner = win ? root : event?.currentTarget
-  const replayed = takeEarlyReplay(event, owner, win ? `@${method}` : method)
+  // A window runOps mark also names its element by the ops attr (issue #491):
+  // the root owns every element's window bindings.
+  const replayed = takeEarlyReplay(event, owner, win ? `@${method}${method === "runOps" ? opsKey(event.params?.ops) : ""}` : method)
   const spent = spentEarlyOnce.get(owner)
   const params = win && JSON.stringify(event.params)
   for (const entry of spent?.values() ?? []) {
@@ -3784,7 +3787,7 @@ export default class extends Controller {
     const tokens = (el.getAttribute("data-action") ?? "").split(/\s+/)
     // A window-bound entry belongs to this root, not to `el` (issue #303).
     const owner = win ? this.element : el
-    const method = win ? "@runOps" : "runOps"
+    const method = win ? `@runOps${opsKey(replay.params.ops)}` : "runOps"
     let ranOps = false
     for (const desc of descs) {
       if (!tokens.includes(desc.token)) continue
