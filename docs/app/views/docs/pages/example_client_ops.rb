@@ -111,7 +111,7 @@ module Views
               ```
 
               Type below and stop: the plain binding runs on every key, the debounced
-              one once. Both sit on one input through `mix`.
+              one once. Both sit on one input through `reactive_mix`.
             MD
             render Views::Examples::LiveExample.new(
               component: TypingPauseComponent.new,
@@ -138,7 +138,7 @@ module Views
                 expanded: "#dm-trigger")` writes `"false"`, before any transition.
               - **`reactive_listnav(focus: true)`** on the `role="menu"` list gives
                 roving focus among `[role=menuitem]`.
-              - **Two `on_client` calls on one element** compose through `mix`: the
+              - **Two `on_client` calls on one element** compose through `reactive_mix`: the
                 trigger binds `click` and `keydown.down`, the root binds the
                 outside click and `keydown.esc`.
               - **`js.blur(to)`** (#399) blurs the focused element when it is the
