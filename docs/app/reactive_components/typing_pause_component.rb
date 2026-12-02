@@ -11,9 +11,9 @@ class TypingPauseComponent < Phlex::HTML
   def view_template
     div(**mix(reactive_root, class: 'flex flex-col gap-2 max-w-sm')) do
       input(type: 'search', placeholder: 'Type, then stop', class: 'input input-bordered',
-            **mix(on_client(:input, js.text('#tp-status', 'Typing…')),
-                  on_client(:input, js.text('#tp-status', 'Paused: this ran once, 500 ms after the last key'),
-                            debounce: 500)))
+            **reactive_mix(on_client(:input, js.text('#tp-status', 'Typing…')),
+                           on_client(:input, js.text('#tp-status', 'Paused: this ran once, 500 ms after the last key'),
+                                     debounce: 500)))
       span(id: 'tp-status', class: 'text-sm opacity-70') { 'Waiting for input' }
     end
   end

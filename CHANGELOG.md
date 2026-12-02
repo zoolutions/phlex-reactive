@@ -6,6 +6,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two click bindings on one element keep `type="button"` (#494).**
+  `on(:action)` and `on_client(:click, …)` each force `type="button"`, and
+  Phlex's `mix` joins two strings, so a button carrying both rendered
+  `type="button button"`, which the browser treats as a submit button: a click
+  before the controller connected submitted the surrounding form. The new
+  `reactive_mix(*hashes)` combines binding hashes the way `mix` does but keeps
+  one `type`: `button(**reactive_mix(on(:bump), on_client(:click, js.toggle("#panel"))))`.
+  `class`, `data-action` and the `on_client` records still join, a `type!:`
+  override wins, and two different values raise under
+  `Phlex::Reactive.verbose_errors` (with it off, the last value wins). The
+  README and docs use `reactive_mix` wherever two binding hashes meet on one
+  element; existing `mix` calls render as before.
+
 ### Changed
 
 - **Phlex 3.0.0.beta2.** The gem's own bundle tracks phlex and phlex-rails

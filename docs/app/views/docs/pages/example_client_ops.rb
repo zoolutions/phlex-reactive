@@ -401,7 +401,7 @@ module Views
               ```ruby
               op = js.preview_file("#photo-file", into: "#photo", name: "#photo-name", valid: true)
               input(type: "file", id: "photo-file", accept: "image/*",
-                **mix(on_client(:change, op), on_client("reactive:file-changed", op)))
+                **reactive_mix(on_client(:change, op), on_client("reactive:file-changed", op)))
               ```
 
               - **`valid: true`** treats an input whose `validity.valid` is false as empty.
@@ -468,13 +468,13 @@ module Views
               ```ruby
               op = js.preview_file("#pick", into: "#shot", max_bytes: 1_000_000, accept: true, per_file: true)
               input(type: "file", id: "pick", name: "file", multiple: true, accept: "image/png,image/jpeg",
-                **mix(on_client(:change, op), on(:upload, event: "change")))
+                **reactive_mix(on_client(:change, op), on(:upload, event: "change")))
               img(id: "shot", alt: "")
               ```
 
               - Each file is checked against `accept:`, then `max_bytes:`. The accepted
                 ones are written back into `input.files` (through a `DataTransfer`) before
-                the next binding on the event runs: put the op **first** in the `mix`, and
+                the next binding on the event runs: put the op **first** in the `reactive_mix`, and
                 the action posts only those. In the other order the action has already
                 collected every file.
               - One **`reactive:file-rejected`** fires per refused file, with
@@ -502,7 +502,7 @@ module Views
               op = js.preview_file("#pick", into: "#shot", max_bytes: 1_000_000, accept: true,
                 per_file: true, rejected: "#refused")
               input(type: "file", id: "pick", name: "file", multiple: true, accept: "image/png",
-                **mix(on_client(:change, op), on(:upload, event: "change")))
+                **reactive_mix(on_client(:change, op), on(:upload, event: "change")))
               ul(id: "refused") do
                 template do
                   li do

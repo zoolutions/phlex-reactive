@@ -524,7 +524,7 @@ module Views
               trigger, and its ops or action still run:
 
               ```ruby
-              div(id: "zone", class: "relative", **mix(
+              div(id: "zone", class: "relative", **reactive_mix(
                 on_client(:dragenter, js.add_class("#zone", "is-over")),
                 on_client(:dragleave, js.remove_class("#zone", "is-over")),
                 on_client(:drop, js.remove_class("#zone", "is-over"), prevent: false) # keeps the drop
@@ -655,18 +655,31 @@ module Views
 
               **Several bindings on one element (#271).** Each `on_client` call carries
               its own descriptor, flags and `confirm:`, so two calls compose through
-              `mix` — the root below closes the menu on an outside click **and** on
+              `reactive_mix` — the root below closes the menu on an outside click **and** on
               Escape, and the outside guard of the first never gates the second:
 
               ```ruby
-              div(**mix(reactive_root,
-                        on_client(:click, js.hide("#menu", expanded: "#trigger"), outside: true),
-                        on_client("keydown.esc", js.hide("#menu", expanded: "#trigger").focus("#trigger"))))
+              div(**reactive_mix(reactive_root,
+                                 on_client(:click, js.hide("#menu", expanded: "#trigger"), outside: true),
+                                 on_client("keydown.esc", js.hide("#menu", expanded: "#trigger").focus("#trigger"))))
               ```
 
-              The one thing that does not compose is two element-bound `:click`
-              bindings on the same `<button>` (both force `type="button"`) — chain
-              the ops into one call instead.
+              **Two click bindings on one button (#494).** `on(:action)` and
+              `on_client(:click, …)` each force `type="button"`, and Phlex's `mix`
+              joins two strings with a space: `type="button button"` is not a button
+              type, so inside a `<form>` the button submits it. `reactive_mix` combines
+              binding hashes the way `mix` does but keeps one `type`:
+
+              ```ruby
+              button(**reactive_mix(on(:bump), on_client(:click, js.toggle("#panel")))) { "Bump" }
+              # type="button" data-action="click->reactive#dispatch click->reactive#runOps"
+              ```
+
+              Only the top-level `type` changes; `class`, `data-action` and the binding
+              records still join, and a `type!:` override wins. Two different values (an
+              `on_client(:click)` and a caller's `type: "checkbox"`) raise under
+              `Phlex::Reactive.verbose_errors`; with it off the last value wins. Use
+              `reactive_mix` wherever two binding hashes meet on one element.
 
               And `paste_into` (#228): `on_client(:click,
               js.paste_into("[name=code]"))` reads the clipboard into a field on the

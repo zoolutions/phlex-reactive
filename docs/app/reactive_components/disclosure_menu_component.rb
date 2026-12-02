@@ -19,10 +19,10 @@ class DisclosureMenuComponent < Phlex::HTML
   def view_template
     close = js.hide('#dm-menu', expanded: '#dm-trigger')
 
-    div(**mix(reactive_root,
-              on_client(:click, close, outside: true),
-              on_client('keydown.esc', close.focus('#dm-trigger')),
-              class: 'flex flex-col gap-3')) do
+    div(**reactive_mix(reactive_root,
+                       on_client(:click, close, outside: true),
+                       on_client('keydown.esc', close.focus('#dm-trigger')),
+                       class: 'flex flex-col gap-3')) do
       div(class: 'w-fit') do
         trigger
         menu
@@ -39,9 +39,9 @@ class DisclosureMenuComponent < Phlex::HTML
   def trigger
     # aria_expanded is the STRING "false": Phlex drops a boolean false entirely.
     button(id: 'dm-trigger', aria_haspopup: 'menu', aria_expanded: 'false', aria_controls: 'dm-menu',
-           **mix(on_client(:click, js.toggle('#dm-menu').toggle_attr('#dm-trigger', 'aria-expanded', 'true', 'false').focus_first('#dm-menu')),
-                 on_client('keydown.down', js.show('#dm-menu', expanded: '#dm-trigger').focus_first('#dm-menu')),
-                 class: 'btn btn-sm')) { 'Actions ▾' }
+           **reactive_mix(on_client(:click, js.toggle('#dm-menu').toggle_attr('#dm-trigger', 'aria-expanded', 'true', 'false').focus_first('#dm-menu')),
+                          on_client('keydown.down', js.show('#dm-menu', expanded: '#dm-trigger').focus_first('#dm-menu')),
+                          class: 'btn btn-sm')) { 'Actions ▾' }
   end
 
   def menu
