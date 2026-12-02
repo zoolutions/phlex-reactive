@@ -48,6 +48,24 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   dummy app's production config no longer turns the Phlex compiler off: the
   Ractorize lane boots and runs `ractorize!` with components compiled.
 
+### Fixed
+
+- **Two click bindings on one element keep `type="button"` (#494).**
+  `on(:action)` and `on_client(:click, …)` each force `type="button"`, and
+  Phlex's `mix` joins two strings, so a button carrying both rendered
+  `type="button button"`, which the browser treats as a submit button: a click
+  before the controller connected submitted the surrounding form. The new
+  `reactive_mix(*hashes)` combines binding hashes the way `mix` does but keeps
+  one `type`: `button(**reactive_mix(on(:bump), on_client(:click, js.toggle("#panel"))))`.
+  It also covers one click binding plus an explicit `type: "button"`.
+  `class`, `data-action` and the `on_client` records still join, a `type!:`
+  override wins, a Symbol type keeps rendering with dashes, two different
+  values raise under `Phlex::Reactive.verbose_errors` (with it off, the last
+  value wins), and two `on(...)` hashes raise `ArgumentError` (one element
+  carries one action param). The README and docs use `reactive_mix` wherever
+  two binding hashes meet on one element; existing `mix` calls render as
+  before.
+
 ## [0.19.2] - 2026-12-01
 
 ### Fixed

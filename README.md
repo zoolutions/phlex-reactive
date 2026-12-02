@@ -1217,7 +1217,7 @@ dropped file only when nothing cancelled the `drop`. `prevent: false` (#433)
 skips the `preventDefault` for that trigger, and its ops or action still run:
 
 ```ruby
-div(id: "zone", class: "relative", **mix(
+div(id: "zone", class: "relative", **reactive_mix(
   on_client(:dragenter, js.add_class("#zone", "is-over")),
   on_client(:dragleave, js.remove_class("#zone", "is-over")),
   on_client(:drop, js.remove_class("#zone", "is-over"), prevent: false) # keeps the drop
@@ -1692,7 +1692,7 @@ button(**on_client(:click, js
   (`input.value = ""` fires no `change`) dispatches `reactive:file-changed` on
   it; bind the op to that event too and the preview, the name and the URL are
   cleared: `op = js.preview_file("#photo-file", into: "#photo", valid: true)`,
-  `input(type: "file", id: "photo-file", **mix(on_client(:change, op),
+  `input(type: "file", id: "photo-file", **reactive_mix(on_client(:change, op),
   on_client("reactive:file-changed", op)))`.
   **Frame, size and type (#391):** `wrap: "#photo-frame"` shows that element
   when an image is painted and hides it when the preview clears (marked
@@ -1712,10 +1712,10 @@ button(**on_client(:click, js
   `detail.index` (its place in the pick) and `detail.remaining` (how many files
   the input keeps), and paints the first accepted image. An action mixed in **after** the op
   on the same event posts only the kept files: `input(type: "file", id: "pick",
-  name: "file", multiple: true, accept: "image/png", **mix(on_client(:change,
+  name: "file", multiple: true, accept: "image/png", **reactive_mix(on_client(:change,
   js.preview_file("#pick", into: "#shot", max_bytes: 1_000_000, accept: true,
   per_file: true)), on(:upload, event: "change")))`. With every file refused the
-  input is emptied and the action receives none. The reverse `mix` order posts
+  input is emptied and the action receives none. The reverse `reactive_mix` order posts
   before the op runs. Without a `DataTransfer` the rejections still fire and the
   input keeps every file (`remaining` counts them all). A single input, and
   `per_file:` omitted, keep the one-file check above; `per_file:` takes only
@@ -1806,23 +1806,41 @@ would leave the binding dead.
 
 **Several bindings on one element (#271).** Each `on_client` call emits one
 self-describing **binding record** — its descriptor, flags, `confirm:` and ops —
-so two calls compose through `mix`. The descriptors token-join; the records
+so two calls compose through `reactive_mix` (#494: `mix` plus one `type`, below). The descriptors token-join; the records
 space-join (spaces inside a record ride as `\u0020`); the client runs only the
 record whose descriptor matches the firing event (event type, key filter,
 window-boundness):
 
 ```ruby
-div(**mix(reactive_root,
-          on_client(:click, js.hide("#menu", expanded: "#trigger"), outside: true),
-          on_client("keydown.esc", js.hide("#menu", expanded: "#trigger").focus("#trigger"))))
+div(**reactive_mix(reactive_root,
+                   on_client(:click, js.hide("#menu", expanded: "#trigger"), outside: true),
+                   on_client("keydown.esc", js.hide("#menu", expanded: "#trigger").focus("#trigger"))))
 # data-action="click@window->reactive#runOps keydown.esc->reactive#runOps"
 # data-reactive-ops-param='{"on":"click","window":true,"outside":true,"ops":[…]} {"on":"keydown.esc","ops":[…]}'
 ```
 
 An outside guard or a `confirm:` belongs to its own binding only — it never
-gates a sibling. Two element-bound `:click` calls on the same `<button>` still
-collide on the forced `type="button"` (`mix` renders `type="button button"`):
-chain the ops into one call instead.
+gates a sibling.
+
+**Two click bindings on one button (#494).** `on(:action)` and
+`on_client(:click, …)` each force `type="button"`, and Phlex's `mix` joins two
+strings with a space, so two of them, or one plus an explicit `type: "button"`,
+render `type="button button"` — not a button type, so inside a `<form>` the
+button submits it. `reactive_mix` combines the hashes the way `mix` does but
+keeps one `type`:
+
+```ruby
+button(**reactive_mix(on(:bump), on_client(:click, js.toggle("#panel")))) { "Bump" }
+# type="button" data-action="click->reactive#dispatch click->reactive#runOps"
+```
+
+Only the top-level `type` changes; `class`, `data-action` and the binding
+records still join. A `type!:` override wins. Two different values (an
+`on_client(:click)` and a caller's `type: "checkbox"`) raise under
+`Phlex::Reactive.verbose_errors`; with it off the last value wins. One element
+takes one `on(...)`: two raise `ArgumentError`, since the element carries a
+single action param. Use `reactive_mix` wherever two binding hashes meet on one
+element, or a click binding meets another `type`.
 
 **An accessible menu with no custom JS.** Pair the above with
 `reactive_listnav(focus: true)` on the `role="menu"` list — Arrow Down/Up rove

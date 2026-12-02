@@ -25,12 +25,12 @@ class ClickOpComponent < ApplicationComponent
         input(type: "hidden", name: "arrived", value: "form")
         button(type: "submit", id: "co-submit") { "Submit" }
       end
-      button(**mix(on_client(:click, js.click("#co-submit")), type: "button", data: { testid: "proxy" })) { "Send" }
+      button(**reactive_mix(on_client(:click, js.click("#co-submit")), type: "button", data: { testid: "proxy" })) { "Send" }
       div(**mix(on_client(:click, js.set_attr(:trigger, "data-heard", "true"), prevent: false), id: "co-wrap",
         data: { testid: "wrap" })) do
         a(href: "/click_op?arrived=wrapped", id: "co-wrapped") { "Wrapped" }
       end
-      button(**mix(on_client(:click, js.click("#co-wrapped")), type: "button", data: { testid: "wrapped-proxy" })) do
+      button(**reactive_mix(on_client(:click, js.click("#co-wrapped")), type: "button", data: { testid: "wrapped-proxy" })) do
         "Open wrapped"
       end
     end

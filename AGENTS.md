@@ -27,7 +27,7 @@ hand-picking Turbo Stream targets.
 5. **NO raw mass assignment** — action params pass through the declared schema (`params: { x: :integer }`)
 6. **NO hard dependency on pgbus** — broadcasts route through `Turbo::StreamsChannel`; phlex-reactive must work on Action Cable OR pgbus
 7. **NO `dom_id` (Phlex render-time helper) inside `#id`** — `#id` runs before render; use `Streamable#dom_id` (delegates to `ActionView::RecordIdentifier`)
-8. **NO bare `**on(...)` merged with another `data:`/`class:`** — use Phlex `mix(on(:x), data: {...})` or the extra hash clobbers `on`'s `data:`
+8. **NO bare `**on(...)` merged with another `data:`/`class:`** — use Phlex `mix(on(:x), data: {...})` or the extra hash clobbers `on`'s `data:`. Where two binding hashes (`on`/`on_client`) meet on one element, or a click binding meets another `type:`, combine them with `reactive_mix(...)` instead: plain `mix` renders `type="button button"` there (#494)
 
 ### Always Do
 1. **TDD**: Write tests BEFORE implementation (RED → GREEN → REFACTOR)

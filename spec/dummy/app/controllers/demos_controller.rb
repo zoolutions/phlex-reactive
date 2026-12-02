@@ -732,6 +732,15 @@ class DemosController < ActionController::Base
     render html: render_to_string(ClickOpComponent.new(arrived:), layout: false).html_safe, layout: true
   end
 
+  # Issue #494: an on + on_client(:click) button in a native form, combined by
+  # reactive_mix (?merge=mix renders plain mix); ?submitted= says the form went.
+  def mixed_click
+    merge = params[:merge].presence_in(%w[mix]) || "reactive_mix"
+    submitted = helpers.tag.p(params[:submitted].present? ? "submitted" : "not submitted", data: { testid: "submitted" })
+    html = render_to_string(MixedClickComponent.new(merge:), layout: false).html_safe
+    render html: submitted + html, layout: true
+  end
+
   # Issue #433: on_client(:drop, ..., prevent: false) and on(:track, event:
   # "drop", prevent: false) — a dropped file still reaches the native file
   # input inside the bound zone.

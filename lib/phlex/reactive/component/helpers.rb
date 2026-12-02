@@ -502,13 +502,14 @@ module Phlex
         # Issue #271: each call emits ONE self-describing binding record —
         #   data-reactive-ops-param='{"on":"click","window":true,"outside":true,"ops":[…]}'
         # carrying its own descriptor, flags and confirm, so several bindings on
-        # one element compose through mix: the data-action descriptors token-join,
+        # one element compose through reactive_mix (mix keeping one `type`, issue
+        # #494): the data-action descriptors token-join,
         # the records space-join (every literal space inside a record is written
         # as \u0020, so the join is unambiguous), and the client runs only the
         # record whose descriptor matches the firing event:
-        #   div(**mix(reactive_root,
-        #             on_client(:click, js.hide("#menu"), outside: true),
-        #             on_client("keydown.esc", js.hide("#menu"))))
+        #   div(**reactive_mix(reactive_root,
+        #                      on_client(:click, js.hide("#menu"), outside: true),
+        #                      on_client("keydown.esc", js.hide("#menu"))))
         #
         # Issue #346: `detail:` gates the binding on the event's payload — a Hash
         # of top-level event.detail keys to the JSON scalar each must strictly
@@ -621,6 +622,48 @@ module Phlex
           attrs[:data][:reactive_clipboard] = "true" if ops.ops.any? { |name, _| name == "paste_into" }
           attrs[:type] = "button" if event == "click" && !window_bound && within.nil?
           attrs
+        end
+
+        # Combine binding hashes on ONE element (issue #494): Phlex's mix, but
+        # `type` keeps one value. on(), on_client() and the tags helpers force
+        # type="button" on a click trigger, and mix joins two Strings with a
+        # space, so two click bindings (or one plus an explicit `type: "button"`
+        # in the same mix) rendered type="button button" — not a button type,
+        # so the browser treats the button as a submit button (a click before
+        # the controller connects submits the form):
+        #   button(**reactive_mix(on(:bump), on_client(:click, js.toggle("#panel")))) { "Bump" }
+        #   input(type: "file", **reactive_mix(on_client(:change, op), on(:upload, event: "change")))
+        #
+        # Only the top-level `type` (a Symbol or a String key) is pulled out,
+        # and put back as :type; everything else, nested
+        # data: included, goes through mix unchanged: class and data-action
+        # still join (two identical descriptors stay two — the client runs a
+        # repeated binding once), and the on_client records still space-join.
+        # Equal values keep one copy, compared as Phlex renders them (:datetime_local
+        # equals "datetime-local"; the caller's own value is kept). A `type!:`
+        # override wins, as it does in mix. Two on() hashes raise ArgumentError:
+        # the element carries ONE data-reactive-action-param, so the joined
+        # "bump save" names no action. Two DIFFERENT types mean
+        # one binding loses its guarantee: under Phlex::Reactive.verbose_errors
+        # that raises at render; with it off the LAST value wins (the value an
+        # explicit `type:` after the bindings would give), never a joined one.
+        def reactive_mix(*hashes)
+          one_action!(hashes)
+          types = []
+          rest = hashes.map do
+            next it unless it.key?(:type) || it.key?("type")
+
+            # A String "type" key is the same attribute: Phlex renders both.
+            types << it[:type] unless it[:type].nil?
+            types << it["type"] unless it["type"].nil?
+            it.except(:type, "type")
+          end
+          mixed = mix(*rest)
+          # A type! override is already in `mixed` as :type (mix strips the bang).
+          return mixed if types.empty? || mixed.key?(:type)
+
+          mixed[:type] = reactive_mix_type(types)
+          mixed
         end
 
         # Bind a form control's `name` to an action param so its value travels with
@@ -1603,6 +1646,31 @@ module Phlex
           end
 
           value
+        end
+
+        # reactive_mix's one `type` (issue #494). Values are compared the way
+        # Phlex renders them (a Symbol's underscores become dashes), and the
+        # value kept is the caller's own, so a Symbol still renders as one.
+        def reactive_mix_type(types)
+          distinct = types.map { it.is_a?(Symbol) ? it.name.tr("_", "-") : it.to_s }.uniq
+          if !distinct.one? && Phlex::Reactive.verbose_errors
+            raise Phlex::Reactive::Error,
+              "reactive_mix got conflicting type values: #{types.uniq.map(&:inspect).join(", ")}. " \
+              "A click binding forces type=\"button\"; pass `type!:` to choose one on purpose."
+          end
+          types.last
+        end
+
+        # The client reads ONE data-reactive-action-param per element, so two
+        # on() hashes would join into an action nobody declared ("bump save").
+        def one_action!(hashes)
+          actions = hashes.filter_map { it[:data][:reactive_action_param] if it[:data].is_a?(Hash) }
+          return if actions.size < 2
+
+          raise ArgumentError,
+            "reactive_mix got two on() bindings on one element (#{actions.map { it.to_sym.inspect }.join(", ")}): " \
+            "the element carries one action param, so the joined value names no action. Put the second " \
+            "action on another element, or reach it from an on_client op (js.click(\"#other\"))."
         end
 
         # A verbatim wire name for the name:-form escape hatches (issue #224) —

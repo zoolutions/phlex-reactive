@@ -474,7 +474,7 @@ module Phlex
       # to that event too and the preview clears:
       #   op = js.preview_file("#photo-file", into: "#photo", valid: true)
       #   input(type: "file", id: "photo-file",
-      #     **mix(on_client(:change, op), on_client("reactive:file-changed", op)))
+      #     **reactive_mix(on_client(:change, op), on_client("reactive:file-changed", op)))
       #
       # The box and the refusals (issue #391): `wrap:` is a CSS selector the
       # client shows when it paints an image and hides when the preview clears
@@ -501,7 +501,7 @@ module Phlex
       # how many files the input keeps), and paints the first accepted image.
       # A single input, or per_file: omitted, keeps the behaviour above.
       #   input(type: "file", id: "pick", name: "file", multiple: true, accept: "image/png",
-      #     **mix(on_client(:change, js.preview_file("#pick", into: "#shot", max_bytes: 1_000_000,
+      #     **reactive_mix(on_client(:change, js.preview_file("#pick", into: "#shot", max_bytes: 1_000_000,
       #       accept: true, per_file: true)), on(:upload, event: "change")))
       #
       # Name each refused file (issue #445): `rejected:` is a CSS selector (like
