@@ -73,11 +73,12 @@ RSpec.describe Phlex::Reactive::Component, "#reactive_mix" do
   end
 
   it "still joins class and data-action the way mix does" do
-    attrs = mixed(component.send(:on, :bump), { class: "btn" }, component.send(:on, :save, event: "dblclick"),
-      { class: "btn-sm" })
+    attrs = mixed(component.send(:on, :bump), { class: "btn" },
+      component.send(:on_client, :dblclick, component.send(:js).toggle("#x")), { class: "btn-sm" })
 
     expect(attrs[:class]).to eq("btn btn-sm")
-    expect(attrs[:data][:action]).to eq("click->reactive#dispatch dblclick->reactive#dispatch")
+    expect(attrs[:data][:action]).to eq("click->reactive#dispatch dblclick->reactive#runOps")
+    expect(attrs[:data][:reactive_action_param]).to eq("bump")
     expect(attrs[:type]).to eq("button")
   end
 
@@ -91,6 +92,14 @@ RSpec.describe Phlex::Reactive::Component, "#reactive_mix" do
   it "keeps a lone type as it is" do
     expect(mixed(component.send(:on, :bump), { class: "btn" })[:type]).to eq("button")
     expect(mixed({ class: "x" }, { type: "submit" })[:type]).to eq("submit")
+  end
+
+  it "keeps a Symbol type, so Phlex still renders its underscores as dashes" do
+    attrs = mixed(component.send(:on_client, :change, component.send(:js).toggle("#x")), { type: :datetime_local })
+
+    expect(attrs[:type]).to eq(:datetime_local)
+    html = Class.new(Phlex::HTML) { define_method(:view_template) { input(**attrs) } }.new.call
+    expect(html).to include(%(type="datetime-local"))
   end
 
   it "ignores a nil type" do
@@ -112,10 +121,16 @@ RSpec.describe Phlex::Reactive::Component, "#reactive_mix" do
     expect(attrs[:data]).to include(testid: "bump", reactive_action_param: "bump")
   end
 
-  it "treats a Symbol and a String type as the same value" do
+  it "treats a Symbol and the String it renders as the same value" do
     Phlex::Reactive.verbose_errors = true
 
-    expect(mixed(component.send(:on, :bump), { type: :button })[:type]).to eq("button")
+    expect(mixed(component.send(:on, :bump), { type: :button })[:type]).to eq(:button)
+    expect(mixed({ type: :datetime_local }, { type: "datetime-local" })[:type]).to eq("datetime-local")
+  end
+
+  it "refuses two on() hashes: one element carries one action param" do
+    expect { mixed(component.send(:on, :bump), component.send(:on, :save, event: "dblclick")) }
+      .to raise_error(ArgumentError, /two on\(\) bindings on one element \(:bump, :save\)/)
   end
 
   describe "conflicting types" do

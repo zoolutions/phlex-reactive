@@ -140,6 +140,7 @@ Rails.application.routes.draw do
   get "client_wait" => "demos#client_wait" # issue #393: on_client debounce:/throttle:
   get "blur_menu" => "demos#blur_menu" # issue #399: js.blur
   get "click_op" => "demos#click_op" # issue #471: js.click
+  get "mixed_click" => "demos#mixed_click" # issue #494: reactive_mix keeps one type
   get "focus_first_match" => "demos#focus_first_match" # issue #488: focus on the first match
   get "drop_zone" => "demos#drop_zone" # issue #433: on_client prevent: false
   get "await_settled" => "demos#await_settled" # issue #475: a click that waits for pending saves

@@ -1787,9 +1787,10 @@ gates a sibling.
 
 **Two click bindings on one button (#494).** `on(:action)` and
 `on_client(:click, …)` each force `type="button"`, and Phlex's `mix` joins two
-strings with a space, so `mix` renders `type="button button"` — not a button
-type, so inside a `<form>` the button submits it. `reactive_mix` combines the
-hashes the way `mix` does but keeps one `type`:
+strings with a space, so two of them, or one plus an explicit `type: "button"`,
+render `type="button button"` — not a button type, so inside a `<form>` the
+button submits it. `reactive_mix` combines the hashes the way `mix` does but
+keeps one `type`:
 
 ```ruby
 button(**reactive_mix(on(:bump), on_client(:click, js.toggle("#panel")))) { "Bump" }
@@ -1799,8 +1800,10 @@ button(**reactive_mix(on(:bump), on_client(:click, js.toggle("#panel")))) { "Bum
 Only the top-level `type` changes; `class`, `data-action` and the binding
 records still join. A `type!:` override wins. Two different values (an
 `on_client(:click)` and a caller's `type: "checkbox"`) raise under
-`Phlex::Reactive.verbose_errors`; with it off the last value wins. Use
-`reactive_mix` wherever two binding hashes meet on one element.
+`Phlex::Reactive.verbose_errors`; with it off the last value wins. One element
+takes one `on(...)`: two raise `ArgumentError`, since the element carries a
+single action param. Use `reactive_mix` wherever two binding hashes meet on one
+element, or a click binding meets another `type`.
 
 **An accessible menu with no custom JS.** Pair the above with
 `reactive_listnav(focus: true)` on the `role="menu"` list — Arrow Down/Up rove

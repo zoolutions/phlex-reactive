@@ -666,8 +666,9 @@ module Views
 
               **Two click bindings on one button (#494).** `on(:action)` and
               `on_client(:click, …)` each force `type="button"`, and Phlex's `mix`
-              joins two strings with a space: `type="button button"` is not a button
-              type, so inside a `<form>` the button submits it. `reactive_mix` combines
+              joins two strings with a space, so two of them, or one plus an explicit
+              `type: "button"`, render `type="button button"`: not a button type, so
+              inside a `<form>` the button submits it. `reactive_mix` combines
               binding hashes the way `mix` does but keeps one `type`:
 
               ```ruby
@@ -678,8 +679,10 @@ module Views
               Only the top-level `type` changes; `class`, `data-action` and the binding
               records still join, and a `type!:` override wins. Two different values (an
               `on_client(:click)` and a caller's `type: "checkbox"`) raise under
-              `Phlex::Reactive.verbose_errors`; with it off the last value wins. Use
-              `reactive_mix` wherever two binding hashes meet on one element.
+              `Phlex::Reactive.verbose_errors`; with it off the last value wins. One
+              element takes one `on(...)`: two raise `ArgumentError`, since the element
+              carries a single action param. Use `reactive_mix` wherever two binding
+              hashes meet on one element, or a click binding meets another `type`.
 
               And `paste_into` (#228): `on_client(:click,
               js.paste_into("[name=code]"))` reads the clipboard into a field on the
