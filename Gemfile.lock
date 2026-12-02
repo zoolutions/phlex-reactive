@@ -241,13 +241,13 @@ GEM
       connection_pool (~> 2.4)
       pg (~> 1.5)
       zeitwerk (~> 2.6)
-    phlex (3.0.0.beta1)
+    phlex (3.0.0.beta2)
       erb (>= 5.0.2)
       rake (>= 13.0)
       refract (~> 2.0.0)
       zeitwerk (~> 2.7)
-    phlex-rails (3.0.0.beta1)
-      phlex (~> 3.0.0.beta1)
+    phlex-rails (3.0.0.beta2)
+      phlex (~> 3.0.0.beta2)
       railties (>= 8.0, < 9)
       zeitwerk (~> 2.7)
     playwright-ruby-client (1.64.0)
@@ -422,7 +422,7 @@ DEPENDENCIES
   memory_profiler (~> 1.0)
   pg (~> 1.5)
   pgbus (>= 0.20.1)
-  phlex-rails (>= 3.0.0.beta1, < 4)
+  phlex-rails (>= 3.0.0.beta2, < 4)
   phlex-reactive!
   playwright-ruby-client (~> 1.64.0)
   puma
@@ -523,8 +523,8 @@ CHECKSUMS
   pg (1.7.0-x86_64-linux) sha256=d0a24f448b3c874c8b2658d4efbbbefce7315c228ede84f6f6f42089d1d704b6
   pgbus (0.20.1) sha256=c15a808f26138cb27873417e469d27dcd1dd763d514a6b960cac14a2c8a07169
   pgmq-ruby (0.7.1) sha256=d5057dd16fb2bc2668978a942809749b4a27092ff92c904fc96ebab5ebc418f5
-  phlex (3.0.0.beta1) sha256=995ca698b602252cb29596bdfa2ad292165ee602e223e8506e64839534e94e26
-  phlex-rails (3.0.0.beta1) sha256=70f565a1019fa22d2d4a276fba17d88dffdc7290b53cd2d056c8a71f8a6e601a
+  phlex (3.0.0.beta2) sha256=51553e5be14ba6e233251d3b62b39fca7e0401e19c911d5a6416cc75751ec0b3
+  phlex-rails (3.0.0.beta2) sha256=0fef74dc4c85dc72c0d07816a5b71feadf56709936fde38573f66d8123fbe540
   phlex-reactive (0.19.2)
   playwright-ruby-client (1.64.0) sha256=a30df6435a26a09dccb664260e1aaed49de2c2d97a67c7ee7b03ab84755af755
   pp (0.6.4) sha256=dfcb0fce700c41456265922884f9fe195d7fbb0674a3578e6c0f69588e82b570

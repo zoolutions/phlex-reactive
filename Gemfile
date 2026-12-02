@@ -6,10 +6,10 @@ gemspec
 
 gem "rake", "~> 13.0"
 
-# Tracks Phlex 3 (phlex-rails 3.0.0.beta1 or later; Bundler takes a prerelease
+# Tracks Phlex 3 (phlex-rails 3.0.0.beta2 or later; Bundler takes a prerelease
 # only when asked). The gemspec still takes phlex-rails 2, which
 # gemfiles/phlex2.gemfile tests: it sets @phlex2 before reading this file.
-gem "phlex-rails", ">= 3.0.0.beta1", "< 4" unless @phlex2
+gem "phlex-rails", ">= 3.0.0.beta2", "< 4" unless @phlex2
 
 group :development do
   gem "rubocop", "~> 1.80", require: false
