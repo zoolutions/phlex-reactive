@@ -12,7 +12,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   space-separated strokes, each a chord: `"mod+k m"`) runs when the keys are
   pressed in order, each within `within:` ms of the one before
   (`shortcut: { keys: "g i", within: 1500 }`, default 1000), on `on(...)` and
-  `on_client(:keydown, …)`. Every stroke follows the shortcut rules: nothing
+  on `on_client` bound to a bare keydown (`:keydown` or `"keydown"`). Every stroke follows the shortcut rules: nothing
   while typing in a field unless `in_editable: true`, nothing after a key
   another handler prevented unless `handled: true`; only the completing stroke
   is prevented. One page-wide log of strokes serves every root and starts

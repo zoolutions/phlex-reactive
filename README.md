@@ -1179,8 +1179,9 @@ end
   or fire while focus is in a field (unless `in_editable: true`), and focus
   moving into a field starts it over; a stroke another handler prevented
   starts it over (unless `handled: true`).
-- Only the stroke that completes a sequence is prevented. A prefix stroke
-  keeps its default and reaches other handlers, so a single-key shortcut on
+- Only the stroke that completes a sequence is prevented. The sequence leaves
+  a prefix stroke's default alone and lets it reach other handlers (another
+  binding on that key may still prevent it), so a single-key shortcut on
   `g` still fires at once and does not cancel `g i`. It also means the
   browser keeps a prefix chord it claims (Ctrl+K focuses the address bar in
   some browsers, and the window losing focus starts the sequence over):

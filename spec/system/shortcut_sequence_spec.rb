@@ -74,6 +74,8 @@ RSpec.describe "Key sequences and element-bound delete/backspace (issue #491)", 
     expect(page).to have_css("[data-testid='chip-c']", visible: :visible)
     chips.send_keys(:enter)
     expect(page).to have_css("[data-testid='chip-c']", visible: :hidden)
+    expect(page).to have_css("[data-testid='chip-a']", visible: :visible)
+    expect(page).to have_css("[data-testid='chip-b']", visible: :visible)
     expect(chips.value).to eq("abcz")
 
     # prevent: false — the character is still removed.

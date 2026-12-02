@@ -461,6 +461,17 @@ RSpec.describe Phlex::Reactive::Shortcut do
         .to raise_error(ArgumentError, /names 2 keys/)
     end
 
+    it "raises on a delete/backspace filter that repeats a modifier" do
+      expect { instance.send(:on_client, "keydown.shift+Shift+backspace", js.hide("#chip")) }
+        .to raise_error(ArgumentError, /"keydown.shift\+Shift\+backspace" repeats a modifier/)
+    end
+
+    it "takes a Symbol event: on on() too" do
+      expect(instance.send(:on, :undo, event: :input)[:data][:action]).to eq("input->reactive#dispatch")
+      data = instance.send(:on, :undo, event: :"keydown.Backspace")[:data]
+      expect(data).to include(action: "keydown->reactive#dispatch", reactive_key_param: "backspace")
+    end
+
     it "leaves a custom event whose name only starts with key as it was" do
       expect(instance.send(:on, :undo, event: "key.delete")[:data]).to include(action: "key.delete->reactive#dispatch")
       expect(instance.send(:on, :undo, event: "key.delete")[:data]).not_to have_key(:reactive_key_param)

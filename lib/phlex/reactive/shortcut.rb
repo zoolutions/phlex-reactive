@@ -63,6 +63,10 @@ module Phlex
         tokens = filter.downcase.split("+")
         return unless tokens.intersect?(LIBRARY_KEYS)
 
+        if FILTER_MODIFIERS.any? { tokens.count(it) > 1 }
+          raise ArgumentError, "#{event.to_s.inspect} repeats a modifier — a key filter names each modifier once"
+        end
+
         key = tokens - FILTER_MODIFIERS
         unless key.size == 1
           raise ArgumentError,

@@ -524,7 +524,8 @@ module Views
 
               Every stroke follows the rules above: a sequence does not start,
               continue or fire while typing in a field (unless `in_editable: true`),
-              and a stroke another handler prevented starts it over (unless
+              focus entering a field starts it over, and a stroke another handler
+              prevented starts it over (unless
               `handled: true`). Only the completing stroke is prevented, so a
               single-key shortcut on `g` still fires and does not cancel `g i`,
               and the browser keeps a prefix chord it claims: start a sequence with
