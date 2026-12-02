@@ -248,7 +248,7 @@ module Views
                 li do
                   strong { 'Phlex 2 or 3' }
                   plain ' (Phlex 3 needs Rails ≥ 8.0; Bundler picks its beta only when asked: '
-                  code { 'gem "phlex-rails", "3.0.0.beta1"' }
+                  code { 'gem "phlex-rails", "3.0.0.beta2"' }
                   plain ') via '
                   code { 'phlex-rails' }
                   plain ', with an '

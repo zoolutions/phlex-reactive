@@ -38,6 +38,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   (#491).** The client read the dot as a key filter on every event; like
   Stimulus, it now does so on `keydown`/`keyup`/`keypress` only.
 
+### Changed
+
+- **Phlex 3.0.0.beta2.** The gem's own bundle tracks phlex and phlex-rails
+  3.0.0.beta2, and an app opting into Phlex 3 asks for
+  `gem "phlex-rails", "3.0.0.beta2"`. Beta2 registers phlex-rails' reload
+  callbacks only where the app reloads (yippee-fun/phlex-rails#359), so the
+  dummy app's production config no longer turns the Phlex compiler off: the
+  Ractorize lane boots and runs `ractorize!` with components compiled.
+
 ## [0.19.2] - 2026-12-01
 
 ### Fixed
