@@ -6,6 +6,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.19.4] - 2026-12-02
+
 ### Added
 
 - **`reactive_listnav(highlight: :first)` (#492).** The first navigable option
@@ -4870,7 +4872,8 @@ room for dogfood fixes.
   scaffolds a reactive component (and an RSpec spec when the app uses RSpec),
   state-backed by default or record-backed with `--record`.
 
-[Unreleased]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.3...HEAD
+[Unreleased]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.4...HEAD
+[0.19.4]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.3...v0.19.4
 [0.19.3]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.2...v0.19.3
 [0.19.2]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.0...v0.19.1
