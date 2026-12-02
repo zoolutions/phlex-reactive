@@ -248,6 +248,15 @@ export { registerReactiveStreamRender as registerReactiveDismiss, registerReacti
 // the new content needs, in both entries.
 const STREAMED = "reactive:streamed"
 
+// --- reactive_listnav highlight mode (issue #492) ---
+// Per trigger, the query its last sync saw (a changed one puts a highlight:
+// :first highlight back on the first option); the options whose aria-selected
+// the client wrote (the server's own is never removed); the counter for an
+// option id aria-activedescendant can name.
+const listnavQueries = new WeakMap()
+const listnavAriaSelected = new WeakSet()
+let listnavIds = 0
+
 function streamIntoRoots(event) {
   const detail = event.detail
   const render = detail?.render
@@ -2653,7 +2662,7 @@ function bindingsNeeded(root) {
     ) ||
     (root.querySelectorAll?.("[data-reactive-show-field], [data-reactive-show]") ?? []).length > 0 ||
     root.querySelector?.(
-      "[data-reactive-nested-json], [data-reactive-nested-list], [data-reactive-confirm-when-param], [data-reactive-enable], [data-reactive-select-all], [data-reactive-count], [data-reactive-editable], [data-reactive-media], [data-reactive-css-vars]",
+      "[data-reactive-nested-json], [data-reactive-nested-list], [data-reactive-confirm-when-param], [data-reactive-enable], [data-reactive-select-all], [data-reactive-count], [data-reactive-editable], [data-reactive-media], [data-reactive-css-vars], [data-reactive-listnav-highlight-param]",
     ) != null
   )
 }
@@ -3534,6 +3543,8 @@ export default class extends Controller {
           (name, args) => this.#diagnoseZeroTargets(`client op "${name}"`, args),
         ),
       listnavOptions: (event) => this.#listnavOptions(event),
+      // After a filter or tags pass changed which options show (issue #492).
+      syncListnav: () => this.#syncListnav(),
       collectFields: () => this.#collectFields(),
       // A reactive_editable's value and its last server-rendered text (#351),
       // and whether the engine has contenteditable="plaintext-only" (#355).
@@ -4225,27 +4236,40 @@ export default class extends Controller {
     this.#listnavMove(event, (current, length) => (current < 0 ? length - 1 : (current - 1 + length) % length))
   }
 
+  // Home/End. In highlight mode (issue #492, bound with highlight: :first only)
+  // a plain one moves the caret while the query is filled; ctrl always moves.
   listnavFirst(event) {
-    this.#listnavMove(event, () => 0)
+    if (!this.#listnavCaret(event)) this.#listnavMove(event, () => 0)
   }
 
   listnavLast(event) {
-    this.#listnavMove(event, (_current, length) => length - 1)
+    if (!this.#listnavCaret(event)) this.#listnavMove(event, (_current, length) => length - 1)
   }
 
   // Enter: activate the highlighted option (fires its reactive select). No-op if
   // nothing is highlighted, and in that case DON'T preventDefault — Enter falls
-  // through (there's no selection to make).
+  // through (there's no selection to make). Under highlight: :first (issue #492)
+  // a highlight that went away (its group was hidden) is put back first.
+  // meta/ctrl+Enter clicks with that modifier held, so a link option opens as a
+  // modified click does; a button ignores it.
   listnavPick(event) {
-    const options = this.#listnavOptions(event)
-    const current = options.findIndex((el) => el.hasAttribute("data-reactive-highlighted"))
-    if (current < 0) return
+    const highlightedOf = () => this.#listnavOptions(event).find((el) => el.hasAttribute("data-reactive-highlighted"))
+    let chosen = highlightedOf()
+    if (!chosen && this.#listnavTrigger(event).getAttribute?.("data-reactive-listnav-highlight-param") === "first") {
+      this.#syncListnavTrigger(this.#listnavTrigger(event))
+      chosen = highlightedOf()
+    }
+    if (!chosen) return
     event.preventDefault()
-    options[current].click()
+    if (event.metaKey || event.ctrlKey) {
+      chosen.dispatchEvent(
+        new MouseEvent("click", { metaKey: event.metaKey, ctrlKey: event.ctrlKey, bubbles: true, cancelable: true }),
+      )
+    } else chosen.click()
   }
 
   listnavClose(event) {
-    for (const el of this.#listnavOptions(event)) el.removeAttribute("data-reactive-highlighted")
+    this.#listnavHighlight(this.#listnavTrigger(event), this.#listnavOptions(event, true))
   }
 
   // Move among THIS root's options: `pick(current, length)` returns the next
@@ -4266,19 +4290,76 @@ export default class extends Controller {
       : options.findIndex((el) => el.hasAttribute("data-reactive-highlighted"))
     const chosen = options[pick(current, options.length)]
 
-    if (focusMode) {
-      chosen.focus?.()
-    } else {
-      for (const el of options) el.removeAttribute("data-reactive-highlighted")
-      chosen.setAttribute("data-reactive-highlighted", "true")
-    }
+    if (focusMode) chosen.focus?.()
+    else this.#listnavHighlight(this.#listnavTrigger(event), this.#listnavOptions(event, true), chosen)
     chosen.scrollIntoView?.({ block: "nearest" })
+  }
+
+  // The listnav trigger: the element the keyboard filters ride on (the search
+  // input), read from the event; the root for a directly-invoked call.
+  #listnavTrigger(event) {
+    return event?.currentTarget ?? event?.target ?? this.element
   }
 
   // Focus mode is read off the TRIGGER like the option selector (issue #271).
   #listnavFocusMode(event) {
-    const trigger = event?.currentTarget ?? event?.target ?? this.element
-    return trigger.getAttribute?.("data-reactive-listnav-focus-param") === "true"
+    return this.#listnavTrigger(event).getAttribute?.("data-reactive-listnav-focus-param") === "true"
+  }
+
+  // Whether a plain Home/End belongs to the caret (issue #492): highlight mode,
+  // no ctrl, and a filled query.
+  #listnavCaret(event) {
+    return !this.#listnavFocusMode(event) && !event.ctrlKey && !!this.#listnavTrigger(event).value
+  }
+
+  // Highlight `chosen` (none: clear) among `all` — every option the selector
+  // matches in this root, the hidden ones too, so an option hidden while
+  // highlighted cannot come back as a second highlight. The highlight is
+  // announced (issue #492): aria-selected="true" on the option, unless the
+  // server rendered aria-selected itself, and its id (one is generated when it
+  // has none) as the trigger's aria-activedescendant. Both go with it.
+  #listnavHighlight(trigger, all, chosen) {
+    for (const el of all) {
+      if (el === chosen) continue
+      el.removeAttribute("data-reactive-highlighted")
+      if (listnavAriaSelected.delete(el)) el.removeAttribute("aria-selected")
+    }
+    if (!chosen) return trigger.removeAttribute?.("aria-activedescendant")
+    chosen.setAttribute("data-reactive-highlighted", "true")
+    if (!chosen.hasAttribute("aria-selected") || listnavAriaSelected.has(chosen)) {
+      chosen.setAttribute("aria-selected", "true")
+      listnavAriaSelected.add(chosen)
+    }
+    chosen.id ||= `reactive-option-${++listnavIds}`
+    trigger.setAttribute?.("aria-activedescendant", chosen.id)
+  }
+
+  // Bring every highlight-mode listnav trigger this root owns in line with its
+  // options (issue #492). The bindings feature calls it (core.syncListnav):
+  // after a filter or tags pass, and — for a root with a highlight: :first
+  // trigger — at connect, after a morph and after a stream into the root.
+  #syncListnav() {
+    const owns = this.#ownershipFilter()
+    for (const trigger of this.element.querySelectorAll?.("[data-reactive-listnav-option-param]") ?? []) {
+      if (owns(trigger)) this.#syncListnavTrigger(trigger)
+    }
+  }
+
+  // One trigger: a highlight that is no longer navigable goes, with its ARIA.
+  // Under highlight: :first the first navigable option takes it when none
+  // has it, and when the query changed since the last sync.
+  #syncListnavTrigger(trigger) {
+    const event = { currentTarget: trigger }
+    if (this.#listnavFocusMode(event)) return
+    const options = this.#listnavOptions(event)
+    let chosen = options.find((el) => el.hasAttribute("data-reactive-highlighted"))
+    if (trigger.getAttribute("data-reactive-listnav-highlight-param") === "first") {
+      const query = trigger.value ?? ""
+      if (listnavQueries.has(trigger) && listnavQueries.get(trigger) !== query) chosen = undefined
+      listnavQueries.set(trigger, query)
+      chosen ??= options[0]
+    }
+    this.#listnavHighlight(trigger, this.#listnavOptions(event, true), chosen)
   }
 
   // The option elements this root owns (skips nested reactive roots, issue #15),
@@ -4290,15 +4371,27 @@ export default class extends Controller {
   // no-nested-root case it is a constant true, skipping a closest() walk per
   // option. Hidden options are excluded (issue #163): a reactive_filter (or any
   // `hidden` toggle) removes a row from the keyboard path too, so an Arrow can't
-  // highlight — and Enter can't pick — an invisible option.
-  #listnavOptions(event) {
-    const trigger = event?.currentTarget ?? event?.target ?? this.element
+  // highlight — and Enter can't pick — an invisible option. So is an option
+  // under a hidden ancestor up to the root (issue #492: a group a reactive_show
+  // hid), hoisted the same way: a root with no hidden element skips the walk.
+  // `all` keeps the hidden ones (the highlight write clears them too).
+  #listnavOptions(event, all) {
+    const trigger = this.#listnavTrigger(event)
     const selector =
       trigger.getAttribute?.("data-reactive-listnav-option-param") ??
       this.element.getAttribute("data-reactive-listnav-option-param")
     if (!selector) return []
     const owns = this.#ownershipFilter()
-    return Array.from(this.element.querySelectorAll(selector)).filter((el) => !el.hidden && owns(el))
+    const root = this.element
+    const shown = !all && root.querySelector?.("[hidden]")
+    return Array.from(root.querySelectorAll(selector)).filter((el) => {
+      if (!owns(el)) return false
+      if (all) return true
+      for (let node = el; node && node !== root; node = shown ? node.parentElement : null) {
+        if (node.hidden) return false
+      }
+      return true
+    })
   }
 
   // Enqueue the action — debounced if a debounce window is set, else immediately.

@@ -71,6 +71,7 @@ export function connect(controller, core) {
   let sharing
   let filtering
   let tagging
+  let highlighting
   let serializing
   ;(c.wire = () => {
     // Show bindings (issue #161) — ONLY when this root owns one, so a component
@@ -193,6 +194,15 @@ export function connect(controller, core) {
     // filter's listeners so a morph re-filters first and the tags pass then
     // re-marks selected options on the fresh visibility state.
     if (!tagging && (tagging = tagsEnabled(c))) seed(c, () => syncTags(c))
+
+    // reactive_listnav(highlight: :first) (issue #492) — ONLY when the root
+    // owns such a trigger: the first visible option is highlighted at connect,
+    // after a morph and after a stream into the root (reseed), not only after
+    // a filter pass. Registered after the filter and tags seeds, so it sees
+    // the visibility they settle.
+    if (!highlighting && (highlighting = c.root.querySelector?.("[data-reactive-listnav-highlight-param]") != null)) {
+      seed(c, () => c.core.syncListnav())
+    }
 
     // JSON-mode nested rows (issue #208) — ONLY when the root owns a list with
     // `as: :json`, so a form without one pays a single probe (the show/filter/
@@ -1080,7 +1090,9 @@ function filterMatches(mode, haystack, query) {
 // when absent), with diacritics folded on both sides under
 // data-reactive-filter-fold, collapse any group whose every contained option
 // is hidden, and reveal the empty target at 0 visible. A filtered-out option
-// also loses its listnav highlight so Enter can never pick an invisible row.
+// also loses its listnav highlight so Enter can never pick an invisible row,
+// and the root's listnav catches up (issue #492): the ARIA goes with it, and
+// under highlight: :first the first visible option takes the highlight.
 // No owned input → leave visibility ALONE — a binding that can't resolve
 // must never break or blank the page (client-side default-deny). All
 // selectors resolve within this root, skipping nested reactive roots'
@@ -1139,6 +1151,7 @@ function syncFilter(c) {
       if (owns(el)) el.hidden = visible > 0
     }
   }
+  c.core.syncListnav()
 }
 
 // Whether this root declares a tag-chip binding (issue #203) — the connect()
@@ -1299,7 +1312,9 @@ function tagsMarkOptions(c, tags, owns) {
       if (!filterEnabled(c)) el.hidden = false
     }
   }
+  // The listnav catches up either way (issue #492): syncFilter does it.
   if (filterEnabled(c)) syncFilter(c)
+  else c.core.syncListnav()
 }
 
 // A fresh index per nested-row add (issue #208) — strictly monotonic and

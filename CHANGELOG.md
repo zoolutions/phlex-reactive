@@ -6,6 +6,33 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`reactive_listnav(highlight: :first)` (#492).** The first navigable option
+  stays highlighted whenever none is — at connect, after a `reactive_filter`
+  pass, after a morph or a stream — so "type, Enter" opens the top match. A
+  highlight moved with the arrows survives while its option is visible; a
+  changed query puts it back on the first. Home/End move it while the query is
+  empty (`ctrl+Home`/`ctrl+End` always), `meta`/`ctrl`+Enter clicks the option
+  with that modifier held (a link opens as a modified click does), and Escape
+  is not bound. Combining it with `focus: true`, or any other value, raises.
+  Without it the markup is unchanged.
+- **The listnav highlight is announced (#492).** The highlighted option gets
+  `aria-selected="true"` (a server-rendered `aria-selected` is left alone) and
+  the input's `aria-activedescendant` names its id (generated when missing);
+  both go with the highlight.
+
+### Fixed
+
+- **Listnav skips options under a hidden ancestor (#492).** An option counts
+  only when no ancestor up to the root is `hidden`, so the arrows no longer
+  walk into, and Enter no longer activates, an option in a group a
+  `reactive_show` hid.
+- **One listnav highlight at a time (#492).** Moving the highlight clears it
+  from every option the selector matches, so an option highlighted, hidden
+  and shown again no longer comes back as a second highlight; a tag picked
+  without a `reactive_filter` re-syncs the listnav too.
+
 ### Changed
 
 - **Phlex 3.0.0.beta2.** The gem's own bundle tracks phlex and phlex-rails

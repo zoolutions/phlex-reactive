@@ -921,6 +921,52 @@ RSpec.describe Phlex::Reactive::Component do
       expect(attrs[:data][:action]).not_to include("home")
     end
 
+    # Issue #492: keep the first visible option highlighted, with Home/End and a
+    # modified Enter bound beside the arrows (and no Escape).
+    describe "highlight: :first" do
+      it "binds the arrows, plain and modified Enter, plain and ctrl Home/End, and flags the mode" do
+        attrs = instance.send(:reactive_listnav, highlight: :first)
+
+        expect(attrs[:data][:action]).to eq(
+          "keydown.down->reactive#listnavNext " \
+          "keydown.up->reactive#listnavPrev " \
+          "keydown.enter->reactive#listnavPick " \
+          "keydown.meta+enter->reactive#listnavPick " \
+          "keydown.ctrl+enter->reactive#listnavPick " \
+          "keydown.home->reactive#listnavFirst " \
+          "keydown.ctrl+home->reactive#listnavFirst " \
+          "keydown.end->reactive#listnavLast " \
+          "keydown.ctrl+end->reactive#listnavLast"
+        )
+        expect(attrs[:data][:reactive_listnav_option_param]).to eq("[role=option]")
+        expect(attrs[:data][:reactive_listnav_highlight_param]).to eq("first")
+        expect(attrs[:data]).not_to have_key(:reactive_listnav_focus_param)
+      end
+
+      it "takes the mode as a String too, with an explicit selector" do
+        attrs = instance.send(:reactive_listnav, "li.opt", highlight: "first")
+        expect(attrs[:data][:reactive_listnav_option_param]).to eq("li.opt")
+        expect(attrs[:data][:reactive_listnav_highlight_param]).to eq("first")
+      end
+
+      it "leaves today's markup byte-identical without it" do
+        expect(instance.send(:reactive_listnav, highlight: nil)).to eq(instance.send(:reactive_listnav))
+        expect(instance.send(:reactive_listnav)[:data]).not_to have_key(:reactive_listnav_highlight_param)
+      end
+
+      it "raises with focus: true (roving focus has no highlight)" do
+        expect { instance.send(:reactive_listnav, focus: true, highlight: :first) }
+          .to raise_error(ArgumentError, /highlight: :first.*focus: true/)
+      end
+
+      it "raises on any other value" do
+        [:last, true, "", 1].each do |value|
+          expect { instance.send(:reactive_listnav, highlight: value) }
+            .to raise_error(ArgumentError, /highlight: must be :first/)
+        end
+      end
+    end
+
     # Issue #271: roving focus for a role=menu container.
     describe "focus: true (roving focus among menu items)" do
       it "binds down/up/home/end only, defaults to [role=menuitem], and flags focus mode" do

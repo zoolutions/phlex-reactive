@@ -418,6 +418,19 @@ class DemosController < ActionController::Base
     render_component NotesFillComponent.new
   end
 
+  # Issue #492: links picked from the keyboard. Every visit the server
+  # received, in order (the spec reads it: one per Enter, never two).
+  LINK_PICKER_VISITS = Concurrent::Array.new
+
+  def link_picker
+    render_component LinkPickerComponent.new
+  end
+
+  def link_picker_visit
+    LINK_PICKER_VISITS << params[:item]
+    render html: %(<p data-testid="visited">Visited #{ERB::Util.h(params[:item])}</p>).html_safe, layout: true
+  end
+
   # ?lazy=1: on the lazily loaded controller layout (issue #273), so clicks
   # land before the root connects.
   def item_picker
