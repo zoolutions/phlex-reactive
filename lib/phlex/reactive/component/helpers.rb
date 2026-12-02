@@ -434,11 +434,11 @@ module Phlex
           awaits_settled!(action_name, debounce, throttle, await_settled) unless await_settled == false
           # Issue #491: a delete/backspace filter, checked once and only when an
           # event: is given (on() is a hot path; the default click names no key).
-          key_filter = event && Phlex::Reactive::Shortcut.library_filter?(event)
+          key_event = event && Phlex::Reactive::Shortcut.library_key_event(event)
           event ||= "click"
           window_bound = window || outside || !shortcut.nil?
           action =
-            if key_filter then bare_key_descriptor(event, window_bound, "dispatch", once)
+            if key_event then bare_key_descriptor(key_event, window_bound, "dispatch", once)
             else trigger_descriptors(event, shortcut, window_bound, "dispatch", once)
             end
           attrs = {
@@ -472,7 +472,7 @@ module Phlex
           attrs[:data][:reactive_shortcut_param] = shortcut_param_attr(shortcut) if shortcut
           # Issue #491: a delete/backspace filter renders a bare descriptor; the
           # client matches the filter this param keeps.
-          attrs[:data][:reactive_key_param] = event.to_s.split(".", 2).last if key_filter
+          attrs[:data][:reactive_key_param] = key_event.split(".", 2).last if key_event
           # Force type="button" for click triggers so a bare button inside a <form>
           # can't submit it — EXCEPT when checked: :keep is declared: that hint's
           # whole point is to let a click-bound checkbox/radio flip natively, and a
@@ -587,6 +587,9 @@ module Phlex
               "(\"keydown.space\"), or click another element (js.click(\"#target\"))."
           end
           shortcut = client_shortcut!(event, shortcut, window:, outside:)
+          # Issue #491: a delete/backspace filter, canonical in the record's `on`.
+          key_event = Phlex::Reactive::Shortcut.library_key_event(event)
+          event = key_event if key_event
           keeps_default!("on_client(#{event.inspect})", prevent, shortcut) unless prevent == true
           window_bound = window || outside || !shortcut.nil?
           client_within!(event, within, window:, outside:, shortcut:, once:) unless within.nil?
@@ -600,7 +603,7 @@ module Phlex
           attrs = {
             data: {
               action:
-                if Phlex::Reactive::Shortcut.library_filter?(event)
+                if key_event
                   bare_key_descriptor(event, window_bound, "runOps", once)
                 else
                   trigger_descriptors(event, shortcut, window_bound, "runOps", once)

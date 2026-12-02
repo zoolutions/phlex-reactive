@@ -518,7 +518,7 @@ module Views
               ```ruby
               div(**mix(reactive_root, on_client(:keydown, js.click("#items"), shortcut: "g i"))) do
                 a(id: "items", href: "/items") { "Items" }
-                span(**on(:palette, shortcut: { keys: "mod+k m", within: 1500 }))
+                span(**on(:settings, shortcut: { keys: "g s", within: 1500 }))
               end
               ```
 
@@ -526,12 +526,15 @@ module Views
               continue or fire while typing in a field (unless `in_editable: true`),
               and a stroke another handler prevented starts it over (unless
               `handled: true`). Only the completing stroke is prevented, so a
-              single-key shortcut on `g` still fires and does not cancel `g i`. A
-              lone modifier and a held key's repeats do not count; another key
-              starts over (`g g i` fires `g i`). One log of strokes serves the whole
-              page, cleared after a completed sequence, on a Turbo render and on
-              window blur. Strokes pressed before the root connects do not count.
-              A fourth stroke, `within:` on a single chord and `once:` raise.
+              single-key shortcut on `g` still fires and does not cancel `g i`,
+              and the browser keeps a prefix chord it claims: start a sequence with
+              a plain letter. A lone modifier and a held key's repeats do not
+              count; another key starts over (`g g i` fires `g i`). One log of
+              strokes serves the whole page; it starts over after a completed
+              sequence (of `g i` and `g i x`, only `g i` can fire), on a Turbo
+              render and on window blur. Strokes pressed before the root connects
+              do not count and do not wake a dormant root. A fourth stroke,
+              `within:` on a single chord and `once:` raise.
             MD
           end
         end

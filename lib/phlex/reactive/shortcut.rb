@@ -41,17 +41,35 @@ module Phlex
       NAMED_KEYS = (STIMULUS_KEYS + LIBRARY_KEYS).freeze
       HASH_KEYS = %i[keys in_editable handled within].freeze
       MAX_STROKES = 3
-      LIBRARY_FILTER_ENDS = LIBRARY_KEYS.flat_map { [".#{it}", "+#{it}"] }.freeze
+      KEY_EVENTS = %w[keydown. keyup. keypress.].freeze
+      # Stimulus's own key-filter modifiers (no `mod`: that is shortcut:'s).
+      FILTER_MODIFIERS = %w[meta ctrl alt shift].freeze
 
       private_constant :MODIFIERS, :STIMULUS_KEYS, :LIBRARY_KEYS, :NAMED_KEYS, :HASH_KEYS, :MAX_STROKES,
-        :LIBRARY_FILTER_ENDS
+        :KEY_EVENTS, :FILTER_MODIFIERS
 
-      # Does a key-event descriptor's filter ("keydown.backspace",
-      # "keyup.shift+delete") name a key Stimulus's default map lacks? Such a
-      # filter makes Stimulus throw at keypress, so on()/on_client render the
-      # bare event and the client matches the filter itself (issue #491).
-      def self.library_filter?(event)
-        event.start_with?("key") && event.end_with?(*LIBRARY_FILTER_ENDS)
+      # Issue #491: a key event whose filter names a key Stimulus's default map
+      # lacks ("keydown.backspace", "keyup.Shift+Delete", "keydown.delete+ctrl").
+      # Stimulus throws at keypress on such a filter, so on()/on_client render
+      # the bare event and the client matches the filter itself. Answers the
+      # event with its filter canonical — lowercase, modifiers first, the key
+      # last, as the client and phlex/reactive/early read it — or nil for any
+      # other event. A filter naming a second key raises.
+      def self.library_key_event(event)
+        return unless event.start_with?(*KEY_EVENTS)
+
+        type, filter = event.to_s.split(".", 2)
+        tokens = filter.downcase.split("+")
+        return unless tokens.intersect?(LIBRARY_KEYS)
+
+        key = tokens - FILTER_MODIFIERS
+        unless key.size == 1
+          raise ArgumentError,
+            "#{event.to_s.inspect} names #{key.size} keys — a key filter is one key and its modifiers " \
+            "(\"keydown.shift+backspace\")"
+        end
+
+        "#{type}.#{[*FILTER_MODIFIERS.select { tokens.include?(it) }, key.first].join("+")}"
       end
 
       attr_reader :keys
@@ -143,18 +161,22 @@ module Phlex
             "(\"g i\", \"mod+k m\")"
         end
         # An empty spec keeps today's message: "must name exactly one key".
-        (strokes.empty? ? [""] : strokes).map { canonical(source, it.split("+")) }
+        (strokes.empty? ? [""] : strokes).map { canonical(source, it.split("+"), strokes.size > 1) }
       end
 
-      def canonical(source, tokens)
+      def canonical(source, tokens, sequence)
         mods = tokens.select { MODIFIERS.include?(it) }
         key = tokens - MODIFIERS
-        validate!(source, mods, key)
+        validate!(source, mods, key, sequence)
         [*MODIFIERS.select { mods.include?(it) }, key.first].join("+")
       end
 
-      def validate!(source, mods, key)
-        raise ArgumentError, "shortcut: #{source.inspect} must name exactly one key (e.g. \"mod+z\")" unless key.size == 1
+      def validate!(source, mods, key, sequence)
+        unless key.size == 1
+          raise ArgumentError,
+            "shortcut: #{source.inspect} must name exactly one key#{" in each stroke" if sequence} " \
+            "(e.g. \"mod+z\")"
+        end
         raise ArgumentError, "shortcut: #{source.inspect} repeats a modifier" unless mods.uniq.size == mods.size
         if mods.include?("mod") && mods.intersect?(%w[meta ctrl])
           raise ArgumentError,

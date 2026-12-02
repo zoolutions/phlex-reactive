@@ -2256,33 +2256,35 @@ function strokeApplies(spec, keys, event, keyMappings) {
 }
 
 // Issue #491: a key sequence ("g i", "mod+k m"). ONE page-wide log of the last
-// strokes, shared by every root, fed once per keydown by whichever sequence
-// binding hears it first (every one hears every key: it binds a bare window
-// keydown). Each binding matches its own strokes, `within` and flags against
+// strokes, shared by every root, fed once per keydown (a WeakSet memo): by a
+// capture-phase window listener — so a key another handler stops still breaks
+// a run — and, for the keydown that installs it, by the sequence binding that
+// heard it. Each binding matches its own strokes, `within` and flags against
 // the log's tail, so fifteen sequences on one element read one log. A lone
-// modifier (Shift for a capital) and a repeat are not strokes. The log is
-// cleared before the keydown AFTER a completed sequence (every binding on the
-// completing one still sees it), on a Turbo render, on window blur and when
-// focus moves into a field; the listeners for those are added on the first
-// sequence keydown, so a page without one pays nothing. An early replay
-// (before connect) never drives a sequence.
+// modifier (Shift for a capital) and a repeat are not strokes. The log starts
+// over at the keydown AFTER a completed sequence, a Turbo render, window blur
+// or focus moving into a field — never mid-keydown, so every binding on the
+// completing keydown still sees it (even when one's ops focus a field). The
+// listeners are added on the first sequence keydown, so a page without one
+// pays nothing. An early replay (before connect) never drives a sequence.
 const SEQUENCE_WITHIN_MS = 1000
 const sequenceLog = { strokes: [], done: false, seen: new WeakSet(), listening: false }
-const clearSequences = () => {
-  sequenceLog.strokes = []
-  sequenceLog.done = false
-}
+const resetSequences = () => (sequenceLog.done = true)
 function logStroke(event) {
   const log = sequenceLog
   if (log.seen.has(event)) return
   log.seen.add(event)
   if (!log.listening) {
     log.listening = true
-    globalThis.document?.addEventListener?.("turbo:before-render", clearSequences, true)
-    globalThis.document?.addEventListener?.("focusin", (focus) => editableTarget(focus.target) && clearSequences(), true)
-    globalThis.window?.addEventListener?.("blur", clearSequences)
+    globalThis.window?.addEventListener?.("keydown", logStroke, true)
+    globalThis.window?.addEventListener?.("blur", resetSequences)
+    globalThis.document?.addEventListener?.("turbo:before-render", resetSequences, true)
+    globalThis.document?.addEventListener?.("focusin", (focus) => editableTarget(focus.target) && resetSequences(), true)
   }
-  if (log.done) clearSequences()
+  if (log.done) {
+    log.strokes = []
+    log.done = false
+  }
   if (!event.repeat && !/^(Shift|Control|Alt|AltGraph|Meta|CapsLock|Fn|OS)$/.test(event.key)) log.strokes = [...log.strokes.slice(-2), event]
 }
 function sequenceApplies(spec, strokes, event, keyMappings) {
@@ -2298,7 +2300,8 @@ function sequenceApplies(spec, strokes, event, keyMappings) {
   return fired
 }
 export function __resetShortcutSequencesForTest() {
-  clearSequences()
+  sequenceLog.strokes = []
+  sequenceLog.done = false
   sequenceLog.listening = false
 }
 
@@ -2312,8 +2315,9 @@ function shortcutApplies(spec, event, keyMappings) {
 
 // Issue #491: a delete/backspace key filter outside shortcut: (Stimulus's
 // default map lacks both keys) renders a BARE descriptor, so Stimulus has not
-// filtered the key: the client must. on() keeps the filter in its key param.
-const LIBRARY_KEY_FILTER = /[.+](delete|backspace)$/
+// filtered the key: the client must. on() keeps the filter in its key param;
+// the helper writes it canonical (lowercase, the key last).
+const LIBRARY_KEY_FILTER = /^key(down|up|press)\.([a-z]+\+)*(delete|backspace)$/
 // A trigger whose shortcut or key param misses this keydown — a complete no-op.
 function triggerMisses(event, keyMappings) {
   const { shortcut, key } = event.params ?? {}
@@ -2361,7 +2365,9 @@ function bindingMatches(record, event, keyMappings) {
   if (record.legacy) return true
   const on = record.on
   if (typeof on !== "string" || on === "") return false
-  const dot = on.indexOf(".")
+  // Like Stimulus, a dot is a key filter on a key event only ("panel.opened"
+  // is an event name).
+  const dot = /^key(down|up|press)\./.test(on) ? on.indexOf(".") : -1
   if (event.type !== (dot < 0 ? on : on.slice(0, dot))) return false
   if (Boolean(record.window) !== isWindow(event.currentTarget)) return false
   return dot < 0 || (keyMappings === null && !LIBRARY_KEY_FILTER.test(on)) || keyFilterMatches(on.slice(dot + 1), event, keyMappings)
@@ -4085,16 +4091,19 @@ export default class extends Controller {
     // schema keys included), so a lone candidate on type + window-boundness
     // runs without a second key check; several same-type candidates are told
     // apart by their key filters, read through the app's Stimulus schema.
+    // A delete/backspace record (issue #491) binds a BARE descriptor that hears
+    // every key, so then no candidate's filter was applied by Stimulus.
+    const bare = records.some((record) => LIBRARY_KEY_FILTER.test(record.on))
     const candidates = records.filter((record) => bindingMatches(record, event, null))
     const matching =
-      candidates.length <= 1
+      candidates.length <= 1 && !bare
         ? candidates
         : candidates.filter((record) => bindingMatches(record, event, this.application?.schema?.keyMappings))
     if (matching.length === 0 && records.length > 0) {
       // Issue #271: a hand-edited attr or a descriptor the matcher doesn't
       // know. Verbose gate only (the devtools feature dedupes). Not a key a
       // delete/backspace record's bare descriptor heard (issue #491).
-      if (this.#verboseEnabled() && !records.some((record) => LIBRARY_KEY_FILTER.test(record.on))) {
+      if (this.#verboseEnabled() && !bare) {
         if (__SPLIT__) this.#devtools((devtools) => devtools.noBinding(this, event))
         else devtoolsFeature.noBinding(this, event)
       }

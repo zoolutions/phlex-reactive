@@ -1167,7 +1167,7 @@ order, the "go to" shortcuts of keyboard-driven apps (#491):
 div(**mix(reactive_root, on_client(:keydown, js.click("#items"), shortcut: "g i"))) do
   a(id: "items", href: "/items") { "Items" }
   span(**on(:archive, shortcut: "g a"))
-  span(**on(:palette, shortcut: { keys: "mod+k m", within: 1500 }))  # ms between strokes
+  span(**on(:settings, shortcut: { keys: "g s", within: 1500 }))  # ms between strokes
 end
 ```
 
@@ -1181,16 +1181,20 @@ end
   starts it over (unless `handled: true`).
 - Only the stroke that completes a sequence is prevented. A prefix stroke
   keeps its default and reaches other handlers, so a single-key shortcut on
-  `g` still fires at once and does not cancel `g i`.
+  `g` still fires at once and does not cancel `g i`. It also means the
+  browser keeps a prefix chord it claims (Ctrl+K focuses the address bar in
+  some browsers, and the window losing focus starts the sequence over):
+  start a sequence with a plain letter.
 - A lone modifier keydown (Shift for a capital) and a held key's repeats do
   not count; any other key starts the sequence over, then may begin a new
   one, so `g g i` fires `g i`. Two bindings on one sequence both run.
 - The client keeps one log of strokes for the whole page: several roots agree
-  on what was pressed. It is cleared after a completed sequence, on a Turbo
-  render (a visit), and when the window loses focus.
-- A sequence binds a bare `keydown@window`, like `delete`, and is not replayed
+  on what was pressed, and a key another handler stops still counts. It starts
+  over after a completed sequence, on a Turbo render (a visit), and when the
+  window loses focus. So of `g i` and `g i x` on one page, only `g i` can fire.
+- A sequence binds a bare `keydown@window`, like `delete`, and is not recorded
   by `phlex/reactive/early`: strokes pressed before the root connects do not
-  count (a dormant root still wakes on them).
+  count, and they do not wake a dormant root.
 
 `once: true` on a shortcut unbinds the Stimulus descriptor after its first
 firing, and a press inside a field counts: the guard leaves the chord to the
@@ -1901,8 +1905,8 @@ The filter tokens are Stimulus's (`enter`, `esc`, `space`, `up`, `down`, a bare
 letter, …), plus `delete` and `backspace` (#491), which Stimulus's default key
 map lacks: the helper renders the bare event (`keydown->reactive#dispatch`) and
 the client matches the filter itself, so `on(:pop, event: "keydown.backspace")`
-on an input fires on Backspace (with any modifiers you name, `"keydown.shift+delete"`)
-and every other key reaches the field untouched. The same goes for
+on an input fires on Backspace (with any modifiers you name, `"keydown.shift+delete"`,
+in any order or case) and every other key reaches the field untouched. The same goes for
 `on_client("keydown.backspace", ops)`, `prevent: false` included (remove a
 chip on Backspace and keep the character removed). A bare binding cannot take
 `once:`: the first key pressed would spend it. Because a keyboard trigger isn't a click, it does **not** get the

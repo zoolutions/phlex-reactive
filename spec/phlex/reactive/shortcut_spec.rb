@@ -336,7 +336,9 @@ RSpec.describe Phlex::Reactive::Shortcut do
     it "raises on an unknown key in any stroke, naming that stroke" do
       expect { described_class.parse("g /") }.to raise_error(ArgumentError, %r{"g /" has an unknown key "/"})
       expect { described_class.parse("mod+? m") }.to raise_error(ArgumentError, /unknown key "\?"/)
-      expect { described_class.parse("g a+b") }.to raise_error(ArgumentError, /exactly one key/)
+      expect { described_class.parse("g a+b") }.to raise_error(ArgumentError, /exactly one key in each stroke/)
+      expect { described_class.parse("g shift") }.to raise_error(ArgumentError, /exactly one key in each stroke/)
+      expect { described_class.parse("mod + shift") }.to raise_error(ArgumentError, /exactly one key \(/)
     end
 
     it "raises with once:, on on() and on_client" do
@@ -432,6 +434,38 @@ RSpec.describe Phlex::Reactive::Shortcut do
         .to raise_error(ArgumentError, /"keydown.backspace".*once:/m)
       expect { instance.send(:on_client, "keydown.delete", js.hide("#chip"), once: true) }
         .to raise_error(ArgumentError, /"keydown.delete".*once:/m)
+    end
+
+    # Stimulus reads the first non-modifier token in any order and looks keys
+    # up case-sensitively, so every spelling of the filter goes bare, written
+    # canonically (lowercase, modifiers first, the key last) for the client.
+    {
+      "keydown.Backspace" => "keydown.backspace",
+      "keydown.backspace+shift" => "keydown.shift+backspace",
+      "keydown.ctrl+Delete" => "keydown.ctrl+delete",
+      "keyup.Shift+Alt+DELETE" => "keyup.alt+shift+delete"
+    }.each do |event, canonical|
+      it "renders #{event} bare, its record's on canonical (#{canonical})" do
+        data = instance.send(:on_client, event, js.hide("#chip"))[:data]
+
+        expect(data[:action]).to eq("#{canonical[/\A\w+/]}->reactive#runOps")
+        expect(JSON.parse(data[:reactive_ops_param])["on"]).to eq(canonical)
+        expect(instance.send(:on, :undo, event:)[:data][:reactive_key_param]).to eq(canonical.split(".", 2).last)
+      end
+    end
+
+    it "raises on a delete/backspace filter that names a second key" do
+      expect { instance.send(:on_client, "keydown.a+backspace", js.hide("#chip")) }
+        .to raise_error(ArgumentError, /"keydown.a\+backspace" names 2 keys/)
+      expect { instance.send(:on, :undo, event: "keydown.delete+backspace") }
+        .to raise_error(ArgumentError, /names 2 keys/)
+    end
+
+    it "leaves a custom event whose name only starts with key as it was" do
+      expect(instance.send(:on, :undo, event: "key.delete")[:data]).to include(action: "key.delete->reactive#dispatch")
+      expect(instance.send(:on, :undo, event: "key.delete")[:data]).not_to have_key(:reactive_key_param)
+      expect(instance.send(:on_client, "keyword.backspace", js.hide("#p"))[:data][:action])
+        .to eq("keyword.backspace->reactive#runOps")
     end
 
     it "leaves a Stimulus key filter, and a custom event named like a key, as they were" do

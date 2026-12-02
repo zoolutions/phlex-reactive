@@ -5,7 +5,8 @@
 # hear the sequence again without a doubled stroke. Beside it, a chips input
 # with element-bound delete/backspace bindings: Backspace hides a chip and
 # keeps its native default (prevent: false), Delete hides another and is
-# prevented, and on(event: "keydown.backspace") on a second input counts pops.
+# prevented, Enter (a key Stimulus filters itself) hides a third, and
+# on(event: "keydown.backspace") on a second input counts pops.
 class ShortcutSequenceComponent < ApplicationComponent
   include Phlex::Reactive::Streamable
   include Phlex::Reactive::Component
@@ -29,9 +30,11 @@ class ShortcutSequenceComponent < ApplicationComponent
       a(id: "next", href: "/shortcut_sequences/#{@page + 1}", data: { testid: "next" }) { "Next" }
       input(**mix(on_client("keydown.backspace", js.hide("#chip-a"), prevent: false),
         on_client("keydown.delete", js.hide("#chip-b")),
+        on_client("keydown.enter", js.hide("#chip-c")),
         name: "chips", value: "abc", data: { testid: "chips" }))
       span(id: "chip-a", data: { testid: "chip-a" }) { "a" }
       span(id: "chip-b", data: { testid: "chip-b" }) { "b" }
+      span(id: "chip-c", data: { testid: "chip-c" }) { "c" }
       input(**mix(on(:pop, event: "keydown.backspace"), name: "stack", data: { testid: "stack" }))
       span(data: { testid: "pops" }) { @pops.to_s }
     end

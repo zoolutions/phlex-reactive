@@ -329,8 +329,12 @@ test("fifteen sequences mixed onto one element each fire exactly once, and only 
   const { controller } = buildController(root)
   const ops = wire(...letters.map((letter, i) => seq(`g ${letter}`, i)))
 
+  // Fifteen identical bare descriptors: Stimulus calls runOps fifteen times per key.
   letters.forEach((letter, i) => {
-    press(controller, ops, ["g", letter])
+    for (const key of ["g", letter]) {
+      const event = keydown(key, { params: { ops } })
+      for (let n = 0; n < 15; n++) controller.runOps(event)
+    }
     expect(hits.slice(0, i + 1).every((n) => n === 1)).toBe(true)
     expect(hits.slice(i + 1).every((n) => n === 0)).toBe(true)
   })
@@ -398,14 +402,7 @@ for (const [name, reset] of [
   test(`${name} clears the log`, () => {
     const { root, hits } = counters()
     const { controller } = buildController(root)
-    // A window that can hear blur (the controller stub has none).
-    const listeners = new Map()
-    globalThis.window = {
-      Turbo: { renderStreamMessage: () => {} },
-      addEventListener: (type, fn) => listeners.set(type, fn),
-      dispatchEvent: (event) => listeners.get(event.type)?.(event),
-    }
-    runtime.__resetShortcutSequencesForTest()
+    listeningWindow()
 
     controller.runOps(keydown("g", { params: { ops: seq("g i") } }))
     reset()
@@ -416,6 +413,56 @@ for (const [name, reset] of [
     expect(hits[0]).toBe(1)
   })
 }
+
+// A window that hears the log's listeners (the controller stub has none).
+function listeningWindow() {
+  const listeners = new Map()
+  globalThis.window = {
+    Turbo: { renderStreamMessage: () => {} },
+    addEventListener: (type, fn) => listeners.set(type, fn),
+    dispatchEvent: (event) => listeners.get(event.type)?.(event),
+  }
+  runtime.__resetShortcutSequencesForTest()
+  return listeners
+}
+
+test("a key whose propagation another handler stopped still breaks the run (the capture listener logs it)", () => {
+  const { root, hits } = counters()
+  const { controller } = buildController(root)
+  const listeners = listeningWindow()
+
+  controller.runOps(keydown("g", { params: { ops: seq("g i") } }))
+  // x never reaches the bare window listener: only the capture-phase log hears it.
+  listeners.get("keydown")(keydown("x"))
+  controller.runOps(keydown("i", { params: { ops: seq("g i") } }))
+  expect(hits[0]).toBe(0)
+
+  press(controller, seq("g i"), ["g", "i"])
+  expect(hits[0]).toBe(1)
+})
+
+test("a reset during the completing keydown (its ops focus a field) still lets the second binding run", () => {
+  const a = counters()
+  const b = counters()
+  const { controller: first } = buildController(a.root)
+  const { controller: second } = buildController(b.root)
+  listeningWindow()
+
+  const g = keydown("g", { params: { ops: seq("g i") } })
+  first.runOps(g)
+  second.runOps(g)
+  const i = keydown("i", { params: { ops: seq("g i") } })
+  first.runOps(i)
+  doc.body.innerHTML = "<input data-focus>"
+  doc.querySelector("[data-focus]").dispatchEvent(new dom.FocusEvent("focusin", { bubbles: true }))
+  second.runOps(i)
+  expect(a.hits[0]).toBe(1)
+  expect(b.hits[0]).toBe(1)
+
+  // …and the next keydown starts from an empty log.
+  first.runOps(keydown("i", { params: { ops: seq("g i") } }))
+  expect(a.hits[0]).toBe(1)
+})
 
 test("focus moving to something that is not a field keeps the run", () => {
   const { root, hits } = counters()
@@ -556,4 +603,43 @@ test("on(event: keydown.alt+delete, prevent: false): the chord dispatches and ke
   await flush()
   expect(chord.defaultPrevented).toBe(false)
   expect(calls()).toBe(1)
+})
+
+test("a Stimulus-filtered record beside a delete/backspace record runs for its own key only", () => {
+  const { root, hits } = counters()
+  const { controller } = buildController(root)
+  // keydown.enter has its own filtered descriptor; keydown.backspace a bare one
+  // that hears every key, so Enter's record must be key-checked here too.
+  const ops = wire({ on: "keydown.enter", ops: toggle(0) }, { on: "keydown.backspace", prevent: false, ops: toggle(1) })
+
+  const typed = onInput("a", { ops })
+  controller.runOps(typed)
+  expect(hits.slice(0, 2)).toEqual([0, 0])
+  expect(typed.defaultPrevented).toBe(false)
+
+  controller.runOps(onInput("Enter", { ops }))
+  controller.runOps(onInput("Backspace", { ops }))
+  expect(hits.slice(0, 2)).toEqual([1, 1])
+})
+
+test("window-bound: keydown.esc beside keydown.backspace does not run Escape's ops on any key", () => {
+  const { root, hits } = counters()
+  const { controller } = buildController(root)
+  const ops = wire({ on: "keydown.esc", window: true, ops: toggle(0) }, { on: "keydown.backspace", window: true, ops: toggle(1) })
+
+  const typed = keydown("a", { params: { ops } })
+  controller.runOps(typed)
+  expect(hits.slice(0, 2)).toEqual([0, 0])
+  expect(typed.defaultPrevented).toBe(false)
+  controller.runOps(keydown("Escape", { params: { ops } }))
+  expect(hits.slice(0, 2)).toEqual([1, 0])
+})
+
+test("a custom event with a dot in its name (not a key event) runs its record", () => {
+  const { root, hits } = counters()
+  const { controller } = buildController(root)
+  const event = { type: "panel.opened", target: root, currentTarget: root, params: { ops: { on: "panel.opened", ops: toggle(0) } }, preventDefault() {} }
+
+  controller.runOps(event)
+  expect(hits[0]).toBe(1)
 })

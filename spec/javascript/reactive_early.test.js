@@ -852,10 +852,11 @@ test("listens for trigger types of roots added after start (MutationObserver)", 
 // prevents for a shortcut as a shortcut's (issue #429); 1,746 B since a
 // prevent: false trigger keeps its native default before connect (issue #433);
 // 1,875 B since a within: miss is neither queued nor prevented (issue #442);
-// 1,931 B since a delete/backspace filter on a bare descriptor is matched (issue #491).
-test("early.min.js gzips to at most 1,931 bytes", () => {
+// 1,997 B since a delete/backspace filter on a bare descriptor is matched and a
+// key sequence is not queued (issue #491).
+test("early.min.js gzips to at most 1,997 bytes", () => {
   const built = readFileSync(join(import.meta.dir, "../../app/javascript/phlex/reactive/early.min.js"))
-  expect(gzipSync(built, { level: 9 }).length).toBeLessThanOrEqual(1931)
+  expect(gzipSync(built, { level: 9 }).length).toBeLessThanOrEqual(1997)
 })
 
 // --- reactive_controller.js: connect() marks, announces and drains ------------
@@ -1243,6 +1244,40 @@ test("on(event: keydown.backspace): only Backspace is queued and prevented befor
   expect(calls.map((call) => call.method)).toEqual(["dispatch"])
 })
 
+test("an on_client record on a dotted custom event is still queued and prevented before connect", async () => {
+  const root = await mount(
+    `<div id="p" data-controller="reactive"><div id="t" data-action="panel.opened->reactive#runOps" data-reactive-ops-param='${JSON.stringify({ on: "panel.opened", ops: [] })}'></div></div>`,
+  )
+  const event = fire(root.querySelector("#t"), "panel.opened")
+
+  expect(event.defaultPrevented).toBe(true)
+  expect(state().queue).toHaveLength(1)
+})
+
+test("a Stimulus-filtered record beside a bare backspace record leaves other keys alone before connect", async () => {
+  const records = `${JSON.stringify({ on: "keydown.enter", ops: [] })} ${JSON.stringify({ on: "keydown.backspace", prevent: false, ops: [] })}`
+  await mount(`<div id="p" data-controller="reactive"><input id="q" data-action="keydown.enter->reactive#runOps keydown->reactive#runOps" data-reactive-ops-param='${records}'></div>`)
+  const input = document.querySelector("#q")
+  const typed = press(input, "a")
+  expect(typed.defaultPrevented).toBe(false)
+  expect(state().queue).toHaveLength(0)
+
+  const enter = press(input, "Enter")
+  expect(enter.defaultPrevented).toBe(true)
+  expect(state().queue).toHaveLength(1)
+})
+
+test("a window-bound keydown.backspace record queues only Backspace before connect (never prevented)", async () => {
+  const record = JSON.stringify({ on: "keydown.backspace", window: true, ops: [] })
+  await mount(`<div id="p" data-controller="reactive"><span data-action="keydown@window->reactive#runOps" data-reactive-ops-param='${record}'></span></div>`)
+  const typed = press(document.body, "a")
+  expect(state().queue).toHaveLength(0)
+
+  const backspace = press(document.body, "Backspace")
+  expect(typed.defaultPrevented || backspace.defaultPrevented).toBe(false)
+  expect(state().queue).toHaveLength(1)
+})
+
 test("a key sequence is never prevented before connect, and its strokes are not replayed into it", async () => {
   onPlatform("Linux x86_64")
   try {
@@ -1252,9 +1287,28 @@ test("a key sequence is never prevented before connect, and its strokes are not 
     const seen = countDispatches(root)
     const events = ["g", "i"].map((key) => press(document.body, key))
     expect(events.some((event) => event.defaultPrevented)).toBe(false)
+    // Not even queued: the replay could never run it, and the queue is bounded.
+    expect(state().queue).toHaveLength(0)
 
     realConnect(root)
     expect(seen).toEqual([])
+  } finally {
+    restorePlatform()
+  }
+})
+
+test("an on_client key sequence beside a plain window keydown: only the plain one is queued", async () => {
+  onPlatform("Linux x86_64")
+  try {
+    const seq = JSON.stringify({ on: "keydown", window: true, ops: [], shortcut: "g i" }).replaceAll(" ", "\\u0020")
+    await mount(`<div id="p" data-controller="reactive"><span data-action="keydown@window->reactive#runOps" data-reactive-ops-param='${seq}'></span></div>`)
+    press(document.body, "g")
+    expect(state().queue).toHaveLength(0)
+
+    const plain = JSON.stringify({ on: "keydown", window: true, ops: [] })
+    await mount(`<div id="p" data-controller="reactive"><span data-action="keydown@window->reactive#runOps" data-reactive-ops-param='${seq} ${plain}'></span></div>`)
+    press(document.body, "g")
+    expect(state().queue).toHaveLength(1)
   } finally {
     restorePlatform()
   }

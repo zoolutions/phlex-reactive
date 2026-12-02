@@ -118,10 +118,10 @@ function enqueue(event, el, descs, win, prevent) {
   }
 }
 
-// The on_client records an element-bound runOps descriptor fires for this
-// event, or null when the attr does not parse (a legacy list) or holds no
-// record on the descriptor's `on`. A record is on it by its whole `on`, key
-// filter included — or, for a BARE key descriptor, by a delete/backspace
+// The on_client records a runOps descriptor fires for this event, or null
+// when the attr does not parse (a legacy list) or holds no record on the
+// descriptor. A record is on it by its window-boundness and its whole `on`,
+// key filter included — or, for a BARE key descriptor, by a delete/backspace
 // filter (issue #491: Stimulus lacks the keys, so the helper renders the
 // descriptor without it and the record's filter decides).
 //
@@ -131,7 +131,8 @@ function enqueue(event, el, descs, win, prevent) {
 // navigates before connect; a within: that does not parse is a miss, as it
 // is for runOps. (A row of a nested root is still a hit; the replay's
 // ownership check makes it a miss.) It misses too when its delete/backspace
-// filter does not match the key: typing in the field is left alone.
+// filter does not match the key — typing in the field is left alone — and
+// when it is a key sequence (issue #491), which is never replayed.
 const outside = (el, target, within) => {
   try {
     return !el.contains(target.closest(within)?.parentElement ?? null)
@@ -141,14 +142,19 @@ const outside = (el, target, within) => {
 }
 
 function hits(el, d, event) {
-  const on = d.token.split("->")[0]
+  const on = d.filter ? `${d.type}.${d.filter}` : d.type
   try {
     const mine = el.dataset.reactiveOpsParam
       .split(" ")
       .map(JSON.parse)
-      .filter((r) => r.on === on || (!d.filter && r.on.startsWith(`${on}.`) && /(delete|backspace)$/.test(r.on)))
+      .filter((r) => !r.window === !d.win && (r.on === on || (!d.filter && r.on.startsWith(`${on}.`) && /(delete|backspace)$/.test(r.on))))
     return mine.length
-      ? mine.filter((r) => !(r.within != null && outside(el, event.target, r.within)) && keyMatches(r.on.split(".")[1], event))
+      ? mine.filter(
+          (r) =>
+            !(r.within != null && outside(el, event.target, r.within)) &&
+            keyMatches(/^key(down|up|press)\./.test(r.on) && r.on.split(".")[1], event) &&
+            !/ /.test(r.shortcut?.keys ?? r.shortcut),
+        )
       : null
   } catch {
     return null
@@ -218,6 +224,10 @@ function recordWindow(event) {
     // the replay skips the outside ones).
     const descs = matching(el, event, true).filter(
       (d) =>
+        // Issue #491: not a key sequence (never replayed, so never queued: a
+        // typing burst must not evict a real trigger from the bounded queue),
+        // nor a delete/backspace record whose filter misses (hits).
+        (d.method === "dispatch" ? !/ /.test(el.dataset.reactiveShortcutParam) : hits(el, d, event)?.length !== 0) &&
         (bare(d)
           ? !typing && chords.some((chord) => keyMatches(chord.slice(chord.lastIndexOf('"') + 1).replace("mod", mod), event))
           : !(d.filter && (typing || (skip && d.filter.includes(skip))))) &&

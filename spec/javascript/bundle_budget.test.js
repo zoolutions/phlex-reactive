@@ -64,8 +64,10 @@ const FEATURES = ENTRIES.filter((name) => name.startsWith("features/"))
 // parsed off the attr) adds 109 B: 1,855 B; its review fix (a within: that does not parse is
 // a miss, as in runOps) 20 B: 1,875 B. Issue #491 (a delete/backspace filter on a bare
 // descriptor: on()'s key param, the on_client records' own filters and prevent: decide what
-// is queued and prevented, so typing in the field is left alone) adds 56 B: 1,931 B.
-const EARLY_GZIP_BUDGET = 1931
+// is queued and prevented, so typing in the field is left alone) adds 56 B: 1,931 B; its validation
+// fixes (a dotted custom event is not a key filter; a key sequence and a missed window
+// delete/backspace record are not queued) 66 B: 1,997 B.
+const EARLY_GZIP_BUDGET = 1997
 // How far a ceiling may sit above the real size: the rounding it is set with.
 const SLACK = 250
 
@@ -255,8 +257,10 @@ const SLACK = 250
 // its validation fix (focus_first skips a hidden input) 10 B: 44,794 B; its review fix (a hidden
 // input with a tabindex too) 2 B: 44,796 B; a disabled control with a tabindex 1 B: 44,797 B.
 // Issue #491 (key sequences: the page-wide stroke log and its resets; a delete/backspace
-// filter matched by the client on a bare descriptor) adds 412 B: 45,209 B.
-const BUNDLE_GZIP_CEILING = 45_209
+// filter matched by the client on a bare descriptor) adds 412 B: 45,209 B; its validation fixes
+// (the capture-phase stroke log, resets at the next keydown, a lone candidate key-checked beside
+// a bare descriptor, a dot a key filter on key events only) 64 B: 45,273 B.
+const BUNDLE_GZIP_CEILING = 45_273
 const TARGET_BUNDLE_GZIP = 22_700
 // The split core (the runtime + the import table). The monolith was 22,272 B;
 // phase 1 (the loader) brought it to 22,787 B, phase 2 (persist + editors
@@ -355,8 +359,8 @@ const TARGET_BUNDLE_GZIP = 22_700
 // fix (focus_first skips a hidden input) 8 B: 21,238 B; its review fix 2 B: 21,240 B; a disabled
 // control with a tabindex 3 B: 21,243 B.
 // Issue #491 (key sequences and a delete/backspace filter on a bare descriptor, in the runtime)
-// adds 409 B: 21,652 B.
-const CORE_GZIP_CEILING = 21_652
+// adds 409 B: 21,652 B; its validation fixes 55 B: 21,707 B.
+const CORE_GZIP_CEILING = 21_707
 const FEATURE_GZIP_CEILINGS = {
   // Issue #319 (bulk selection) took it from 5,360 B to 5,967 B; its review
   // fixes to 6,015 B. Issue #310 (listeners and seeds as closures, no
@@ -537,8 +541,9 @@ const FEATURE_GZIP_CEILINGS = {
 // Issue #488 (focus and focus_first on the first match, +7 B core) 54,499 B; its validation fix
 // (+8 B core) 54,507 B; its review fix (+2 B core) 54,509 B; a disabled
 // control with a tabindex (+3 B core) 54,512 B.
-// Issue #491 (key sequences, delete/backspace filters; +409 B core) 54,921 B.
-const SPLIT_TOTAL_GZIP_CEILING = 54_921
+// Issue #491 (key sequences, delete/backspace filters; +409 B core) 54,921 B; its validation
+// fixes (+55 B core) 54,976 B.
+const SPLIT_TOTAL_GZIP_CEILING = 54_976
 // The maintainer's target for the core. Asserted as the ratchet when met.
 const TARGET_CORE_GZIP = 10 * 1024
 
