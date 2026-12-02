@@ -423,6 +423,46 @@ function stimulusOps(el) {
   }
 }
 
+// The same for on(): a window @dispatch mark names its element by its params.
+// An outside: trigger early.js never queues must not spend the mark of the
+// window trigger it replayed (and must itself still run).
+test("a window dispatch replay mark is not spent by another element's live window dispatch", async () => {
+  const root = await mount(`
+    <div id="panel" data-reactive-dormant="reactive">
+      <span id="out" data-action="click@window->reactive#dispatch" data-reactive-action-param="close" data-reactive-params-param="{}" data-reactive-outside-param="true" data-reactive-window-param="true"></span>
+      <span id="track" data-action="click@window->reactive#dispatch" data-reactive-action-param="track" data-reactive-params-param="{}" data-reactive-window-param="true"></span>
+    </div>`)
+  const seen = countDispatches(root)
+  const event = click(document.body)
+  const controller = realConnect(root)
+  expect(seen).toEqual(["track"])
+
+  // Stimulus's window listener, in binding order: #out, then #track.
+  for (const id of ["out", "track"]) {
+    Object.defineProperty(event, "currentTarget", { value: window, configurable: true })
+    Object.defineProperty(event, "params", { value: stimulusParams(root.querySelector(`#${id}`)), configurable: true })
+    controller.dispatch(event)
+  }
+  expect(seen).toEqual(["track", "close"])
+})
+
+// Stimulus's param reader: every data-reactive-*-param, JSON-typecast, camelized.
+function stimulusParams(el) {
+  const params = {}
+  for (const { name, value } of Array.from(el.attributes)) {
+    const match = /^data-reactive-(.+)-param$/.exec(name)
+    if (!match) continue
+    let typed
+    try {
+      typed = JSON.parse(value)
+    } catch {
+      typed = value
+    }
+    params[match[1].replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase())] = typed
+  }
+  return params
+}
+
 test("the same goes for an on_client trigger", async () => {
   const root = await mount(`
     <div id="menu" data-reactive-dormant="reactive">

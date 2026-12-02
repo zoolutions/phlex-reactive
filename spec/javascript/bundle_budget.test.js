@@ -262,8 +262,9 @@ const SLACK = 250
 // (the capture-phase stroke log, resets at the next keydown, a lone candidate key-checked beside
 // a bare descriptor, a dot a key filter on key events only) 64 B: 45,273 B; the second pass (a
 // replay stands for every live runOps call on its element) 114 B: 45,387 B; the third (a window
-// replay mark names its element) 7 B: 45,394 B.
-const BUNDLE_GZIP_CEILING = 45_394
+// replay mark names its element) 7 B: 45,394 B; the fourth (a window dispatch mark too, by its
+// params) 4 B: 45,398 B.
+const BUNDLE_GZIP_CEILING = 45_398
 const TARGET_BUNDLE_GZIP = 22_700
 // The split core (the runtime + the import table). The monolith was 22,272 B;
 // phase 1 (the loader) brought it to 22,787 B, phase 2 (persist + editors
@@ -362,8 +363,8 @@ const TARGET_BUNDLE_GZIP = 22_700
 // fix (focus_first skips a hidden input) 8 B: 21,238 B; its review fix 2 B: 21,240 B; a disabled
 // control with a tabindex 3 B: 21,243 B.
 // Issue #491 (key sequences and a delete/backspace filter on a bare descriptor, in the runtime)
-// adds 409 B: 21,652 B; its validation fixes 55 B: 21,707 B; the second pass 117 B: 21,824 B; the third 18 B: 21,842 B.
-const CORE_GZIP_CEILING = 21_842
+// adds 409 B: 21,652 B; its validation fixes 55 B: 21,707 B; the second pass 117 B: 21,824 B; the third 18 B: 21,842 B; the fourth saves 7 B: 21,835 B.
+const CORE_GZIP_CEILING = 21_835
 const FEATURE_GZIP_CEILINGS = {
   // Issue #319 (bulk selection) took it from 5,360 B to 5,967 B; its review
   // fixes to 6,015 B. Issue #310 (listeners and seeds as closures, no
@@ -545,8 +546,9 @@ const FEATURE_GZIP_CEILINGS = {
 // (+8 B core) 54,507 B; its review fix (+2 B core) 54,509 B; a disabled
 // control with a tabindex (+3 B core) 54,512 B.
 // Issue #491 (key sequences, delete/backspace filters; +409 B core) 54,921 B; its validation
-// fixes (+55 B core) 54,976 B; the second pass (+117 B core) 55,093 B; the third (+18 B core) 55,111 B.
-const SPLIT_TOTAL_GZIP_CEILING = 55_111
+// fixes (+55 B core) 54,976 B; the second pass (+117 B core) 55,093 B; the third (+18 B core) 55,111 B;
+// the fourth (-7 B core) 55,104 B.
+const SPLIT_TOTAL_GZIP_CEILING = 55_104
 // The maintainer's target for the core. Asserted as the ratchet when met.
 const TARGET_CORE_GZIP = 10 * 1024
 

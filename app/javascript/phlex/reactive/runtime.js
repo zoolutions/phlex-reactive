@@ -3182,11 +3182,11 @@ function earlyOnceSwallows(event, method, keyMappings, root) {
   // A window-bound replay is owned by its ROOT: another root's binding on the
   // same window event is not it (issue #303).
   const owner = win ? root : event?.currentTarget
-  // A window runOps mark also names its element by the ops attr (issue #491):
-  // the root owns every element's window bindings.
-  const replayed = takeEarlyReplay(event, owner, win ? `@${method}${method === "runOps" ? opsKey(event.params?.ops) : ""}` : method)
-  const spent = spentEarlyOnce.get(owner)
+  // A window mark also names its element by the params Stimulus reads off it
+  // (issue #491): the root owns every element's window bindings.
   const params = win && JSON.stringify(event.params)
+  const replayed = takeEarlyReplay(event, owner, win ? `@${method}${params}` : method)
+  const spent = spentEarlyOnce.get(owner)
   for (const entry of spent?.values() ?? []) {
     if (!entry.armed || entry.method !== method || entry.type !== event.type || Boolean(entry.win) !== win) continue
     if (win && entry.params !== params) continue
@@ -3787,7 +3787,9 @@ export default class extends Controller {
     const tokens = (el.getAttribute("data-action") ?? "").split(/\s+/)
     // A window-bound entry belongs to this root, not to `el` (issue #303).
     const owner = win ? this.element : el
-    const method = win ? `@runOps${opsKey(replay.params.ops)}` : "runOps"
+    // A window mark names its element by its params, as earlyOnceSwallows reads them.
+    const params = win ? JSON.stringify(replay.params) : ""
+    const method = win ? `@runOps${params}` : "runOps"
     let ranOps = false
     for (const desc of descs) {
       if (!tokens.includes(desc.token)) continue
@@ -3804,7 +3806,7 @@ export default class extends Controller {
         ranOps = true
         this.runOps(replay)
       } else {
-        markEarlyReplay(event, owner, win ? "@dispatch" : "dispatch")
+        markEarlyReplay(event, owner, win ? `@dispatch${params}` : "dispatch")
         this.dispatch(replay)
       }
     }
