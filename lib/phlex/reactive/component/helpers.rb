@@ -1635,7 +1635,7 @@ module Phlex
           distinct = types.map { it.is_a?(Symbol) ? it.name.tr("_", "-") : it.to_s }.uniq
           if !distinct.one? && Phlex::Reactive.verbose_errors
             raise Phlex::Reactive::Error,
-              "reactive_mix got conflicting type values: #{distinct.map(&:inspect).join(", ")}. " \
+              "reactive_mix got conflicting type values: #{types.uniq.map(&:inspect).join(", ")}. " \
               "A click binding forces type=\"button\"; pass `type!:` to choose one on purpose."
           end
           types.last

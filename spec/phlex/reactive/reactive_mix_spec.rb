@@ -143,6 +143,13 @@ RSpec.describe Phlex::Reactive::Component, "#reactive_mix" do
         .to raise_error(Phlex::Reactive::Error, /reactive_mix got conflicting type values: "button", "checkbox"/)
     end
 
+    it "names the values as the caller wrote them" do
+      Phlex::Reactive.verbose_errors = true
+
+      expect { mixed(hashes.first, { type: :check_box }) }
+        .to raise_error(Phlex::Reactive::Error, /conflicting type values: "button", :check_box\./)
+    end
+
     it "keeps the last value when verbose_errors is off (never a joined value)" do
       Phlex::Reactive.verbose_errors = false
 
