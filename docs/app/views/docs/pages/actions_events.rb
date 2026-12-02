@@ -598,6 +598,20 @@ module Views
                                      on_client("keydown.esc", js.hide("#menu").focus("#trigger"))))
               ```
 
+              `reactive_listnav(highlight: :first)` (#492) keeps the **first visible
+              option highlighted** whenever none is (at connect, after a filter pass,
+              a morph or a stream), so "type, Enter" opens the top match. A changed
+              query puts the highlight back on the first option. Home/End move it while
+              the query is empty (`ctrl` always), `meta`/`ctrl`+Enter clicks the option
+              with that modifier held, Escape is left to you, and the highlight is
+              announced with `aria-selected` and `aria-activedescendant`:
+
+              ```ruby
+              input(name: "q", role: "combobox", **reactive_listnav(highlight: :first))
+              ```
+
+              In both modes an option under a `hidden` ancestor is skipped.
+
               **Conditional confirm (#179).** `confirm:` also takes a Hash to warn
               *only when the field values look suspect* — soft-validation before submit,
               evaluated client-side over the same collected fields, no bespoke handler:

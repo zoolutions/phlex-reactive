@@ -905,11 +905,13 @@ module Phlex
         #
         # `highlight: :first` (issue #492) keeps the first visible option
         # highlighted whenever none is — at connect, after a filter pass, after
-        # a morph or a stream — so "type, Enter" picks the top match. A
-        # highlight the user moved stays while its option is visible; a changed
-        # query puts it back on the first. Home/End move it while the query is
-        # empty (ctrl+Home/End always), meta/ctrl+Enter activates the option
-        # with that modifier held, and Escape is not bound:
+        # a morph or a stream into the root — so "type, Enter" picks the top
+        # match. A highlight the user moved stays while its option is visible; a
+        # changed query (or a morph that re-renders the options) puts it back on
+        # the first. Home/End move it while the query is empty (ctrl+Home/End
+        # always), meta/ctrl+Enter activates the option with that modifier
+        # held, and Escape is not bound. The highlight is announced
+        # (aria-selected on the option, aria-activedescendant on the input):
         #
         #   input(name: "q", role: "combobox", **reactive_listnav(highlight: :first))
         def reactive_listnav(option_selector = nil, focus: false, highlight: nil)

@@ -11,9 +11,11 @@
 // while the query is empty (ctrl always), and meta/ctrl+Enter clicks the
 // option with that modifier held.
 //
-// In both modes an option under a hidden ancestor (up to the root) is not
-// navigable, and the highlight is announced: aria-selected on the option
-// (unless the server rendered one) and aria-activedescendant on the input.
+// The highlight: :first highlight is announced: aria-selected on the option
+// (unless it carries one the client did not write) and aria-activedescendant
+// on the input. Without the param no ARIA is written or removed (an app may
+// own it). In both modes an option under a hidden ancestor (up to the root)
+// is not navigable.
 //
 // happy-dom, so selectors, events and attributes are real.
 //
@@ -53,19 +55,25 @@ const FILTER = `data-reactive-filter-input='[name="q"]' data-reactive-filter-opt
 const OPTIONS = `<li role="option">Apple</li><li role="option">Apricot</li><li role="option">Banana</li>`
 
 // A root with a listnav input (highlight: :first unless `first: false`) and its
-// options; `filter` adds reactive_filter on the root.
-async function mount({ first = true, filter = false, value = "", options = OPTIONS, rootAttrs = "", extra = "" } = {}) {
+// options; `filter` adds reactive_filter on the root, `token` makes it a
+// token root (client-only, the issue's own shape, by default).
+async function mount({ first = true, filter = false, token = false, value = "", options = OPTIONS, rootAttrs = "", extra = "" } = {}) {
   const highlight = first ? `data-reactive-listnav-highlight-param="first"` : ""
-  // A token root: a stream into it re-runs its seeds (issue #356).
-  document.body.innerHTML = `<div id="r" data-controller="reactive" data-reactive-token-value="tok" ${filter ? FILTER : ""} ${rootAttrs}>
+  document.body.innerHTML = `<div id="r" data-controller="reactive" ${token ? `data-reactive-token-value="tok"` : ""} ${filter ? FILTER : ""} ${rootAttrs}>
     <input name="q" value="${value}" data-reactive-listnav-option-param="[role=option]" ${highlight}>
     <ul id="list" role="listbox">${options}</ul>${extra}</div>`
+  return connectRoot()
+}
+
+async function connectRoot() {
   const controller = new ReactiveController()
   controller.element = document.getElementById("r")
   controller.connect()
   await flush()
   return controller
 }
+
+const selected = () => [...document.querySelectorAll("[role=option][aria-selected=true]")].map((el) => el.textContent)
 
 const input = () => document.querySelector("input[name=q]")
 const option = (text) => [...document.querySelectorAll("[role=option]")].find((el) => el.textContent === text)
@@ -135,7 +143,7 @@ test("backspacing that reveals an earlier option puts the highlight on it", asyn
 })
 
 test("a highlight the user moved survives a reseed and a filter pass with the same query", async () => {
-  const controller = await mount({ filter: true, value: "ap" })
+  const controller = await mount({ filter: true, token: true, value: "ap" })
   controller.listnavNext(key())
   expect(highlighted()).toEqual(["Apricot"])
 
@@ -161,6 +169,22 @@ test("a changed query puts the highlight back on the first option", async () => 
   expect(highlighted()).toEqual(["Apple"])
 })
 
+test("a morph that re-renders the options without the highlight puts it on the first", async () => {
+  const controller = await mount()
+  controller.listnavNext(key())
+  expect(highlighted()).toEqual(["Apricot"])
+
+  // Idiomorph drops what the server did not render: the highlight and its ARIA.
+  for (const attr of ["data-reactive-highlighted", "aria-selected", "data-reactive-aria-selected"]) {
+    option("Apricot").removeAttribute(attr)
+  }
+  option("Apricot").dispatchEvent(new window.Event("turbo:morph-element", { bubbles: true }))
+  await flush()
+
+  expect(highlighted()).toEqual(["Apple"])
+  expect(selected()).toEqual(["Apple"])
+})
+
 test("a changed query with no filter resets at the next morph (a server search)", async () => {
   const controller = await mount()
   controller.listnavNext(key())
@@ -175,7 +199,33 @@ test("a changed query with no filter resets at the next morph (a server search)"
   expect(highlighted()).toEqual(["Apple"])
 })
 
-test("a stream that replaces the options highlights the first new one", async () => {
+test("a stream that replaces the options highlights the first new one (token root)", async () => {
+  await mount({ token: true })
+
+  document.getElementById("list").innerHTML = `<li role="option">Cherry</li><li role="option">Date</li>`
+  document.getElementById("r").dispatchEvent(new window.Event("reactive:streamed"))
+  await flush()
+
+  expect(highlighted()).toEqual(["Cherry"])
+  expect(input().getAttribute("aria-activedescendant")).toBe(option("Cherry").id)
+})
+
+test("a stream into a client-only root re-filters and re-highlights", async () => {
+  const controller = await mount({ filter: true, value: "ap" })
+  expect(highlighted()).toEqual(["Apple"])
+  controller.listnavNext(key())
+
+  document.getElementById("list").innerHTML =
+    `<li role="option">Blueberry</li><li role="option">Apex</li><li role="option">Apple</li>`
+  document.getElementById("r").dispatchEvent(new window.Event("reactive:streamed"))
+  await flush()
+
+  expect(option("Blueberry").hidden).toBe(true)
+  expect(highlighted()).toEqual(["Apex"])
+  expect(input().getAttribute("aria-activedescendant")).toBe(option("Apex").id)
+})
+
+test("a stream into a client-only root without a filter re-highlights", async () => {
   await mount()
 
   document.getElementById("list").innerHTML = `<li role="option">Cherry</li><li role="option">Date</li>`
@@ -184,6 +234,57 @@ test("a stream that replaces the options highlights the first new one", async ()
 
   expect(highlighted()).toEqual(["Cherry"])
   expect(input().getAttribute("aria-activedescendant")).toBe(option("Cherry").id)
+})
+
+test("an automatic highlight never scrolls; a key move does", async () => {
+  const scrolled = []
+  const original = window.HTMLElement.prototype.scrollIntoView
+  window.HTMLElement.prototype.scrollIntoView = function () {
+    scrolled.push(this.textContent)
+  }
+  try {
+    const controller = await mount({ filter: true })
+    await type("b")
+    expect(highlighted()).toEqual(["Banana"])
+    expect(scrolled).toEqual([])
+
+    await type("")
+    controller.listnavNext(key())
+    expect(scrolled).toEqual(["Apricot"])
+  } finally {
+    window.HTMLElement.prototype.scrollIntoView = original
+  }
+})
+
+test("a key an IME is composing with is never a listnav key", async () => {
+  const controller = await mount()
+  let clicks = 0
+  option("Apple").addEventListener("click", () => clicks++)
+
+  const enter = { ...key(), isComposing: true }
+  controller.listnavPick(enter)
+  controller.listnavNext({ ...key(), keyCode: 229 })
+
+  expect(clicks).toBe(0)
+  expect(enter.defaultPrevented).toBe(false)
+  expect(highlighted()).toEqual(["Apple"])
+})
+
+test("a restored Turbo snapshot keeps one aria-selected", async () => {
+  await mount({ filter: true })
+  await type("ban")
+  expect(selected()).toEqual(["Banana"])
+
+  // Turbo restores a CLONE of the page it cached (a clone keeps the typed
+  // value), then connects it afresh.
+  input().setAttribute("value", input().value)
+  const snapshot = document.getElementById("r").outerHTML
+  document.body.innerHTML = snapshot
+  await connectRoot()
+  await type("")
+
+  expect(highlighted()).toEqual(["Apple"])
+  expect(selected()).toEqual(["Apple"])
 })
 
 test("Home and End move the highlight while the query is empty", async () => {
@@ -296,19 +397,33 @@ test("a nested root's options are never highlighted", async () => {
   expect(highlighted()).toEqual(["Outer"])
 })
 
-test("the arrows move aria-selected and aria-activedescendant; Escape removes them", async () => {
-  const controller = await mount({ first: false })
+test("the arrows move aria-selected and aria-activedescendant (highlight: :first)", async () => {
+  const controller = await mount()
 
-  controller.listnavNext(key())
   controller.listnavNext(key())
   expect(option("Apple").hasAttribute("aria-selected")).toBe(false)
   expect(option("Apricot").getAttribute("aria-selected")).toBe("true")
   expect(input().getAttribute("aria-activedescendant")).toBe(option("Apricot").id)
+})
 
+test("without highlight: the arrows and Escape write and remove no ARIA (an app's pick mark stays)", async () => {
+  const controller = await mount({
+    first: false,
+    options: `<li role="option">Apple</li><li role="option" id="picked" aria-selected="true">Apricot</li><li role="option">Banana</li>`,
+  })
+  input().setAttribute("aria-activedescendant", "picked")
+
+  controller.listnavNext(key())
+  controller.listnavNext(key())
+  controller.listnavNext(key())
+  expect(highlighted()).toEqual(["Banana"])
   controller.listnavClose(key())
+
   expect(highlighted()).toEqual([])
-  expect(option("Apricot").hasAttribute("aria-selected")).toBe(false)
-  expect(input().hasAttribute("aria-activedescendant")).toBe(false)
+  expect(selected()).toEqual(["Apricot"])
+  expect(option("Apple").hasAttribute("id")).toBe(false)
+  expect(option("Banana").hasAttribute("id")).toBe(false)
+  expect(input().getAttribute("aria-activedescendant")).toBe("picked")
 })
 
 test("a server-rendered aria-selected is left as the server wrote it", async () => {
@@ -333,18 +448,25 @@ test("an option highlighted, hidden and shown again does not leave two highlight
   option("Apple").hidden = false
 
   expect(highlighted()).toEqual(["Apricot"])
-  expect(option("Apple").hasAttribute("aria-selected")).toBe(false)
 })
 
-test("a filter pass that hides the highlighted option drops its ARIA too (without highlight:)", async () => {
+test("a filter pass leaves an app's aria-activedescendant alone (without highlight:)", async () => {
   const controller = await mount({ first: false, filter: true })
+  input().setAttribute("aria-activedescendant", "app-owned")
   controller.listnavNext(key())
-  expect(input().getAttribute("aria-activedescendant")).toBe(option("Apple").id)
 
   await type("ban")
   expect(highlighted()).toEqual([])
-  expect(option("Apple").hasAttribute("aria-selected")).toBe(false)
-  expect(input().hasAttribute("aria-activedescendant")).toBe(false)
+  expect(input().getAttribute("aria-activedescendant")).toBe("app-owned")
+})
+
+test("a filter pass that hides the highlighted option moves its ARIA (highlight: :first)", async () => {
+  await mount({ filter: true })
+  expect(selected()).toEqual(["Apple"])
+
+  await type("ban")
+  expect(selected()).toEqual(["Banana"])
+  expect(input().getAttribute("aria-activedescendant")).toBe(option("Banana").id)
 })
 
 test("disconnect stops the morph re-sync", async () => {
@@ -358,23 +480,16 @@ test("disconnect stops the morph re-sync", async () => {
   expect(highlighted()).toEqual([])
 })
 
-test("a tag picked without a filter drops the hidden option's ARIA, and highlight: :first moves on", async () => {
+test("a tag picked without a filter moves the highlight: :first highlight on", async () => {
   const options = `<li role="option" data-reactive-tag-param="Apple">Apple</li><li role="option" data-reactive-tag-param="Banana">Banana</li>`
   const tags = `data-reactive-tags-field='[name="tags"]'`
   const extra = `<input type="hidden" name="tags" value="">`
 
-  let controller = await mount({ first: false, options, rootAttrs: tags, extra })
-  controller.listnavNext(key())
-  controller.tagsPick({ currentTarget: option("Apple"), preventDefault() {} })
-  await flush()
-  expect(option("Apple").hidden).toBe(true)
-  expect(option("Apple").hasAttribute("aria-selected")).toBe(false)
-  expect(input().hasAttribute("aria-activedescendant")).toBe(false)
-
-  controller = await mount({ options, rootAttrs: tags, extra })
+  const controller = await mount({ options, rootAttrs: tags, extra })
   expect(highlighted()).toEqual(["Apple"])
   controller.tagsPick({ currentTarget: option("Apple"), preventDefault() {} })
   await flush()
   expect(highlighted()).toEqual(["Banana"])
+  expect(selected()).toEqual(["Banana"])
   expect(input().getAttribute("aria-activedescendant")).toBe(option("Banana").id)
 })

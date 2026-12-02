@@ -2885,11 +2885,8 @@ stays a real signed action, and the highlight is never shipped as trusted state.
 
 An option counts only while it **and every ancestor up to the root** are
 visible: an option in a group a `reactive_show` (or anything else) has
-`hidden` is skipped by the arrows and never picked by Enter. The highlight is
-announced to assistive technology: the highlighted option gets
-`aria-selected="true"` (unless the server rendered `aria-selected` on it
-itself, which is left alone) and the input's `aria-activedescendant` names its
-id (an id is generated when the option has none). Both go with the highlight.
+`hidden` is skipped by the arrows and never picked by Enter. A key an IME is
+composing with (its Enter commits the composition) is never a listnav key.
 
 **Highlight the first option — `highlight: :first`.** A results list is
 expected to open its top match on "type, Enter". Opt in and the first
@@ -2901,7 +2898,17 @@ input(name: "q", role: "combobox", **reactive_listnav(highlight: :first))
 ```
 
 - A highlight the user moved with the arrows stays while its option is
-  visible; once the query **value** changes it goes back to the first option.
+  visible; once the query **value** changes it goes back to the first option,
+  and so does a morph that re-renders the options (the server's render does
+  not carry the client's highlight).
+- The highlight is announced to assistive technology: the option gets
+  `aria-selected="true"` and the input's `aria-activedescendant` names its id
+  (an id is generated when the option has none); both go with the highlight.
+  In this mode the listnav owns `aria-selected` on the options: an option the
+  server rendered with `aria-selected` keeps it, but a list that marks its
+  **picked** option `aria-selected` from a client op (the pick-list recipe
+  above) should mark it another way. Without `highlight:` no ARIA is written
+  or removed.
 - Home/End move the highlight to the first/last option **while the query is
   empty**, and move the caret in a filled field; `ctrl+Home`/`ctrl+End` always
   move the highlight.
@@ -2914,7 +2921,10 @@ input(name: "q", role: "combobox", **reactive_listnav(highlight: :first))
   into view.
 
 It is opt-in because a search box whose Enter submits a form would otherwise
-start activating options. Without `highlight:` the markup is unchanged.
+start activating options. With `reactive_tags_add` on the same input, Enter
+always adds the highlighted suggestion; typed text that matches a suggestion
+can no longer be added as free text, so leave `highlight:` off a tag input
+that takes new tags. Without `highlight:` the markup is unchanged.
 `highlight: :first` with `focus: true` raises (roving focus has no highlight),
 and so does any other value.
 

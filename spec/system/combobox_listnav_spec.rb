@@ -118,6 +118,40 @@ RSpec.describe "Combobox keyboard navigation (client-side listnav)", type: :syst
       expect(visits).to eq(["apricot"])
     end
 
+    it "keeps one aria-selected on the page Back restores from the cache" do
+      visit "/link_picker"
+      query = find("[data-testid='link-query']")
+      query.send_keys("ch")
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Cherry")
+      query.send_keys(:enter)
+      expect(page).to have_css("[data-testid='visited']", text: "Visited cherry")
+
+      page.go_back
+      query = find("[data-testid='link-query']")
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Cherry")
+      query.set("")
+
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Apple")
+      expect(page).to have_css("[role=option][aria-selected='true']", count: 1)
+      expect(find("[role=option][aria-selected='true']").text).to eq("Apple")
+    end
+
+    it "clicks the option with meta held on meta+Enter, once" do
+      visit "/link_picker"
+      query = find("[data-testid='link-query']")
+      expect(page).to have_css("[role=option][data-reactive-highlighted]", count: 1, text: "Apple")
+      page.execute_script(<<~JS)
+        window.__clicks = []
+        document.addEventListener("click", (e) => { window.__clicks.push([e.target.textContent, e.metaKey]); e.preventDefault() }, true)
+      JS
+
+      query.send_keys(%i[meta enter])
+
+      expect(page).to have_current_path("/link_picker")
+      expect(page.evaluate_script("window.__clicks")).to eq([["Apple", true]])
+      expect(visits).to be_empty
+    end
+
     it "moves to the edges with Home/End while the query is empty" do
       visit "/link_picker"
       query = find("[data-testid='link-query']")

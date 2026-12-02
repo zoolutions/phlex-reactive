@@ -71,7 +71,6 @@ export function connect(controller, core) {
   let sharing
   let filtering
   let tagging
-  let highlighting
   let serializing
   ;(c.wire = () => {
     // Show bindings (issue #161) — ONLY when this root owns one, so a component
@@ -169,6 +168,10 @@ export function connect(controller, core) {
       })
     }
 
+    // Known before the filter's seed runs, so its first pass syncs the
+    // listnav too (reactive_listnav highlight: :first, issue #492).
+    const listing = !c.listnavFirst && (c.listnavFirst = c.root.querySelector?.("[data-reactive-listnav-highlight-param]") != null)
+
     // Option filtering (issue #163) — ONLY when the root declares the binding
     // (reactive_filter emits both attrs together), so a component without one
     // pays two attribute reads. ONE delegated input listener on the root — the
@@ -199,9 +202,11 @@ export function connect(controller, core) {
     // owns such a trigger: the first visible option is highlighted at connect,
     // after a morph and after a stream into the root (reseed), not only after
     // a filter pass. Registered after the filter and tags seeds, so it sees
-    // the visibility they settle.
-    if (!highlighting && (highlighting = c.root.querySelector?.("[data-reactive-listnav-highlight-param]") != null)) {
-      seed(c, () => c.core.syncListnav())
+    // the visibility they settle; with a filter bound, its pass syncs already.
+    // (Wired late, by a stream, beside a filter whose seed already ran: sync once now.)
+    if (listing) {
+      seed(c, () => filterEnabled(c) || c.core.syncListnav())
+      if (filterEnabled(c)) c.core.syncListnav()
     }
 
     // JSON-mode nested rows (issue #208) — ONLY when the root owns a list with
@@ -226,6 +231,14 @@ export function connect(controller, core) {
   listen(c, "keydown", (event) => editableKey(c, event))
   listen(c, "paste drop", (event) => editablePaste(c, event))
   listen(c, "input", (event) => editableEmptied(c, event))
+
+  // A stream that rendered into the root (issue #356) re-runs the seeds and
+  // wires what it brought. The runtime does that for a token root (its
+  // root listener calls reseed); a client-only root has no such listener, so
+  // without this its filter, show bindings and listnav highlight (issue #492)
+  // would go stale under a stream. A token root runs them twice: each is an
+  // idempotent re-sync.
+  listen(c, "reactive:streamed", () => reseed(controller))
 }
 
 // Whether `root` holds a shared field this root's bindings read (issue #440).
@@ -1091,8 +1104,8 @@ function filterMatches(mode, haystack, query) {
 // data-reactive-filter-fold, collapse any group whose every contained option
 // is hidden, and reveal the empty target at 0 visible. A filtered-out option
 // also loses its listnav highlight so Enter can never pick an invisible row,
-// and the root's listnav catches up (issue #492): the ARIA goes with it, and
-// under highlight: :first the first visible option takes the highlight.
+// and a highlight: :first listnav catches up (issue #492): the first visible
+// option takes the highlight, and its ARIA goes with it.
 // No owned input → leave visibility ALONE — a binding that can't resolve
 // must never break or blank the page (client-side default-deny). All
 // selectors resolve within this root, skipping nested reactive roots'
@@ -1151,7 +1164,7 @@ function syncFilter(c) {
       if (owns(el)) el.hidden = visible > 0
     }
   }
-  c.core.syncListnav()
+  if (c.listnavFirst) c.core.syncListnav()
 }
 
 // Whether this root declares a tag-chip binding (issue #203) — the connect()
@@ -1312,9 +1325,9 @@ function tagsMarkOptions(c, tags, owns) {
       if (!filterEnabled(c)) el.hidden = false
     }
   }
-  // The listnav catches up either way (issue #492): syncFilter does it.
+  // A highlight: :first listnav catches up either way (issue #492).
   if (filterEnabled(c)) syncFilter(c)
-  else c.core.syncListnav()
+  else if (c.listnavFirst) c.core.syncListnav()
 }
 
 // A fresh index per nested-row add (issue #208) — strictly monotonic and
