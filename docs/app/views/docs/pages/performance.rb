@@ -997,6 +997,8 @@ module Views
                 code { 'recompute()' }
                 plain ' / '
                 code { 'connect()' }
+                plain ' / '
+                code { 'listnavNext()' }
                 plain ') — no test-only export is added to the shipped controller.'
               end
               h3 { 'How to read these — two different kinds of number' }
