@@ -432,9 +432,15 @@ module Phlex
           shortcut = shortcut_for!("on(#{action_name.inspect})", shortcut, event:, window:, outside:) unless shortcut.nil?
           keeps_default!("on(#{action_name.inspect})", prevent, shortcut) unless prevent == true
           awaits_settled!(action_name, debounce, throttle, await_settled) unless await_settled == false
+          # Issue #491: a delete/backspace filter, checked once and only when an
+          # event: is given (on() is a hot path; the default click names no key).
+          key_filter = event && Phlex::Reactive::Shortcut.library_filter?(event)
           event ||= "click"
           window_bound = window || outside || !shortcut.nil?
-          action = trigger_descriptors(event, shortcut, window_bound, "dispatch", once)
+          action =
+            if key_filter then bare_key_descriptor(event, window_bound, "dispatch", once)
+            else trigger_descriptors(event, shortcut, window_bound, "dispatch", once)
+            end
           attrs = {
             data: {
               action:,
@@ -464,6 +470,9 @@ module Phlex
           # Issue #357: the client reads the shortcut to pick the twin for its
           # platform, skip editable targets and prevent the chord.
           attrs[:data][:reactive_shortcut_param] = shortcut_param_attr(shortcut) if shortcut
+          # Issue #491: a delete/backspace filter renders a bare descriptor; the
+          # client matches the filter this param keeps.
+          attrs[:data][:reactive_key_param] = event.to_s.split(".", 2).last if key_filter
           # Force type="button" for click triggers so a bare button inside a <form>
           # can't submit it — EXCEPT when checked: :keep is declared: that hint's
           # whole point is to let a click-bound checkbox/radio flip natively, and a
@@ -590,7 +599,12 @@ module Phlex
           record["shortcut"] = shortcut.param if shortcut
           attrs = {
             data: {
-              action: trigger_descriptors(event, shortcut, window_bound, "runOps", once),
+              action:
+                if Phlex::Reactive::Shortcut.library_filter?(event)
+                  bare_key_descriptor(event, window_bound, "runOps", once)
+                else
+                  trigger_descriptors(event, shortcut, window_bound, "runOps", once)
+                end,
               # Space-free (issue #271): compact JSON has no structural
               # whitespace, so every space is inside a string, where \u0020
               # parses to the same string — and mix's space-join stays splittable.
@@ -2080,8 +2094,10 @@ module Phlex
         # The data-action descriptors of an on()/on_client trigger: one, or a
         # shortcut's meta and ctrl twins (space-joined, as mix joins them).
         # The common, shortcut-less path is ONE interpolation (on() is a hot path).
-        # A chord whose key Stimulus lacks (issue #366: delete, backspace) binds a
-        # bare window keydown: the client's shortcut check matches it alone.
+        # A chord whose key Stimulus lacks (issue #366: delete, backspace), and a
+        # key sequence (issue #491), bind a bare window keydown: the client's
+        # shortcut check matches it alone. (An event's own delete/backspace
+        # filter takes bare_key_descriptor instead, issue #491.)
         def trigger_descriptors(event, shortcut, window_bound, method, once)
           return "#{event}#{"@window" if window_bound}->reactive##{method}#{":once" if once}" unless shortcut
           return bare_shortcut_descriptor(shortcut, method, once) unless shortcut.stimulus_filterable?
@@ -2099,6 +2115,20 @@ module Phlex
           end
 
           "keydown@window->reactive##{method}"
+        end
+
+        # Issue #491: "keydown.backspace" without its filter — Stimulus's default
+        # key map lacks the key and would throw at keypress; the client matches
+        # the filter the record's `on` or data-reactive-key-param keeps.
+        # Stimulus would spend a `:once` bare listener on the first key of any kind.
+        def bare_key_descriptor(event, window_bound, method, once)
+          if once
+            raise ArgumentError,
+              "#{event.inspect} cannot take once: — Stimulus does not know its key, so the binding is a " \
+              "bare #{event[/\A\w+/]} the library filters, and the first key pressed of any kind would spend it"
+          end
+
+          "#{event[/\A\w+/]}#{"@window" if window_bound}->reactive##{method}"
         end
 
         # A Hash param is JSON (Stimulus's param reader parses it back into an

@@ -851,10 +851,11 @@ test("listens for trigger types of roots added after start (MutationObserver)", 
 // delete/backspace chords (issue #366); 1,643 B since it records the chord it
 // prevents for a shortcut as a shortcut's (issue #429); 1,746 B since a
 // prevent: false trigger keeps its native default before connect (issue #433);
-// 1,875 B since a within: miss is neither queued nor prevented (issue #442).
-test("early.min.js gzips to at most 1,875 bytes", () => {
+// 1,875 B since a within: miss is neither queued nor prevented (issue #442);
+// 1,931 B since a delete/backspace filter on a bare descriptor is matched (issue #491).
+test("early.min.js gzips to at most 1,931 bytes", () => {
   const built = readFileSync(join(import.meta.dir, "../../app/javascript/phlex/reactive/early.min.js"))
-  expect(gzipSync(built, { level: 9 }).length).toBeLessThanOrEqual(1875)
+  expect(gzipSync(built, { level: 9 }).length).toBeLessThanOrEqual(1931)
 })
 
 // --- reactive_controller.js: connect() marks, announces and drains ------------
@@ -1178,6 +1179,87 @@ test("an entry's age counts from CAPTURE, not from when its event object was cre
   expect(calls).toHaveLength(1)
 })
 
+// --- early.js: delete/backspace filters outside shortcut:, key sequences (issue #491)
+// "keydown.backspace" renders a BARE keydown descriptor (Stimulus lacks the
+// key): before connect, the record's `on` (on_client) or the key param (on())
+// decides what is queued and prevented, so typing in the field is left alone.
+
+const CHIPS = (record) =>
+  `<div id="p" data-controller="reactive"><input id="q" data-action="keydown->reactive#runOps" data-reactive-ops-param='${JSON.stringify(record)}'></div>`
+
+test("a bare keydown.backspace record leaves every other key in its field alone before connect", async () => {
+  await mount(CHIPS({ on: "keydown.backspace", ops: [] }))
+  const input = document.querySelector("#q")
+  const events = ["a", "Delete", "Enter"].map((key) => press(input, key))
+  events.push(press(input, "Backspace", { shiftKey: true }))
+
+  expect(events.some((event) => event.defaultPrevented)).toBe(false)
+  expect(state().queue).toHaveLength(0)
+})
+
+test("a bare keydown.backspace record queues and prevents Backspace before connect, and replays it once", async () => {
+  const root = await mount(CHIPS({ on: "keydown.backspace", ops: [] }))
+  const event = press(document.querySelector("#q"), "Backspace")
+
+  expect(event.defaultPrevented).toBe(true)
+  expect(state().queue).toHaveLength(1)
+  const { calls } = connect(root)
+  expect(calls.map((call) => call.method)).toEqual(["runOps"])
+})
+
+test("a bare keydown.backspace record with prevent:false keeps Backspace's default before connect", async () => {
+  await mount(CHIPS({ on: "keydown.backspace", prevent: false, ops: [] }))
+  const event = press(document.querySelector("#q"), "Backspace")
+
+  expect(event.defaultPrevented).toBe(false)
+  expect(state().queue).toHaveLength(1)
+})
+
+test("a bare keydown record beside a delete record still hears every key", async () => {
+  const records = `${JSON.stringify({ on: "keydown.delete", ops: [] })} ${JSON.stringify({ on: "keydown", prevent: false, ops: [] })}`
+  await mount(`<div id="p" data-controller="reactive"><input id="q" data-action="keydown->reactive#runOps keydown->reactive#runOps" data-reactive-ops-param='${records}'></div>`)
+  const input = document.querySelector("#q")
+  const typed = press(input, "a")
+  const removed = press(input, "Delete")
+
+  expect(typed.defaultPrevented).toBe(false)
+  expect(removed.defaultPrevented).toBe(true)
+  expect(state().queue).toHaveLength(2)
+})
+
+test("on(event: keydown.backspace): only Backspace is queued and prevented before connect", async () => {
+  const root = await mount(
+    `<div id="p" data-controller="reactive"><input id="q" data-action="keydown->reactive#dispatch" data-reactive-action-param="pop" data-reactive-key-param="backspace"></div>`,
+  )
+  const input = document.querySelector("#q")
+  const typed = press(input, "a")
+  expect(typed.defaultPrevented).toBe(false)
+  expect(state().queue).toHaveLength(0)
+
+  const event = press(input, "Backspace")
+  expect(event.defaultPrevented).toBe(true)
+  expect(state().queue).toHaveLength(1)
+  const { calls } = connect(root)
+  expect(calls.map((call) => call.method)).toEqual(["dispatch"])
+})
+
+test("a key sequence is never prevented before connect, and its strokes are not replayed into it", async () => {
+  onPlatform("Linux x86_64")
+  try {
+    const root = await mount(
+      `<div id="p" data-controller="reactive"><span data-action="keydown@window->reactive#dispatch" data-reactive-action-param="go" data-reactive-window-param="true" data-reactive-shortcut-param="g i"></span></div>`,
+    )
+    const seen = countDispatches(root)
+    const events = ["g", "i"].map((key) => press(document.body, key))
+    expect(events.some((event) => event.defaultPrevented)).toBe(false)
+
+    realConnect(root)
+    expect(seen).toEqual([])
+  } finally {
+    restorePlatform()
+  }
+})
+
 test("two instances of early.js (a bundled copy beside the pinned one) still replay an event once", async () => {
   const { startEarly: startSecond } = await import("../../app/javascript/phlex/reactive/early.js?second-instance")
   expect(startSecond).not.toBe(startEarly)
@@ -1208,3 +1290,4 @@ test("disconnect() clears the marker and the connected membership", async () => 
   expect(root.hasAttribute("data-reactive-connected")).toBe(false)
   expect(state().connected.has(root)).toBe(false)
 })
+

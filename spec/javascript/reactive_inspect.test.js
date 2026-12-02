@@ -163,6 +163,22 @@ describe("scan(document)", () => {
     ])
   })
 
+  test("reports a key sequence with its within, and an on() trigger's delete/backspace filter (issue #491)", () => {
+    const record = { on: "keydown", window: true, ops: [["click", { to: "#items" }]], shortcut: { keys: "g i", within: 1500 } }
+    // As the helper writes it: a record's spaces ride as \u0020 (issue #271).
+    const attr = JSON.stringify(record).replaceAll(" ", "\\u0020").replaceAll('"', "&quot;")
+    document.body.innerHTML = `
+      <div id="s" data-controller="reactive" data-reactive-token-value="${signedToken({ c: "ShortcutComponent", v: 1 })}">
+        <input data-reactive-action-param="pop" data-action="keydown->reactive#dispatch" data-reactive-key-param="backspace">
+        <span data-reactive-action-param="go" data-action="keydown@window->reactive#dispatch" data-reactive-key-param="alt+delete"></span>
+        <span data-reactive-ops-param="${attr}" data-action="keydown@window->reactive#runOps"></span>
+      </div>`
+
+    const [root] = scan(document)
+    expect(root.triggers.map((trigger) => trigger.event)).toEqual(["keydown.backspace", "keydown.alt+delete@window"])
+    expect(root.clientOps.map((op) => op.event)).toEqual(["keydown@window shortcut=g i within=1500"])
+  })
+
   test("scopes triggers to the NEAREST root (nested roots aren't double-attributed)", () => {
     document.body.innerHTML = `
       <div id="outer" data-controller="reactive" data-reactive-token-value="${signedToken({ c: "OuterComponent", v: 1 })}">

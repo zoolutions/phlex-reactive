@@ -17,6 +17,7 @@ Rails.application.routes.draw do
   get "hinted" => "demos#hinted" # issue #275: a hinted trigger under the lazy layout, dormant on request
   get "hotkey_pair" => "demos#hotkey_pair" # issue #303: two roots sharing a window-bound hotkey
   get "shortcuts" => "demos#shortcuts" # issue #357: shortcut: on on()/on_client()
+  get "shortcut_sequences/:page" => "demos#shortcut_sequences" # issue #491: key sequences through Turbo
   get "dormant_lazy" => "demos#dormant_lazy"
   get "dormant_cached" => "demos#dormant_cached" # issues #274 + #276 + #277
   get "dormant_stream" => "demos#dormant_stream"

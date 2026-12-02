@@ -277,4 +277,169 @@ RSpec.describe Phlex::Reactive::Shortcut do
         .to raise_error(ArgumentError, /unknown key/)
     end
   end
+
+  # Issue #491: two or three space-separated strokes ("g i", "mod+k m") run
+  # when pressed in order, each within `within:` ms (default 1000) of the one
+  # before. The client matches the whole sequence off a bare window keydown,
+  # so a sequence takes the delete/backspace path: no twins, no key filter.
+  describe "key sequences" do
+    it "parses two and three strokes, each canonicalised as a chord" do
+      expect(described_class.parse("g i").keys).to eq("g i")
+      expect(described_class.parse("Mod+K  M").keys).to eq("mod+k m")
+      expect(described_class.parse(" g  shift+Mod+x   enter ").keys).to eq("g mod+shift+x enter")
+    end
+
+    it "keeps a single chord's spacing rules (spaces around + are not strokes)" do
+      expect(described_class.parse("mod + z").keys).to eq("mod+z")
+      expect(described_class.parse("mod + k m").keys).to eq("mod+k m")
+    end
+
+    it "is never Stimulus-filterable" do
+      expect(described_class.parse("g i")).not_to be_stimulus_filterable
+      expect(described_class.parse("mod+k m")).not_to be_stimulus_filterable
+    end
+
+    it "renders on() as ONE bare window keydown, the sequence in the param" do
+      data = instance.send(:on, :undo, shortcut: "g i")[:data]
+
+      expect(data[:action]).to eq("keydown@window->reactive#dispatch")
+      expect(data[:reactive_shortcut_param]).to eq("g i")
+      expect(data[:reactive_window_param]).to eq("true")
+    end
+
+    it "renders on_client bare, the sequence in the record (spaces escaped as mix needs)" do
+      data = instance.send(:on_client, :keydown, js.click("#items"), shortcut: "g i")[:data]
+
+      expect(data[:action]).to eq("keydown@window->reactive#runOps")
+      expect(data[:reactive_ops_param]).not_to include(" ")
+      expect(JSON.parse(data[:reactive_ops_param])).to include("on" => "keydown", "window" => true, "shortcut" => "g i")
+    end
+
+    it "carries within: in the Hash form, with the other flags" do
+      expect(described_class.parse({ keys: "g i", within: 1500 }).param).to eq("keys" => "g i", "within" => 1500)
+      expect(described_class.parse({ keys: "g i", within: 800, in_editable: true, handled: true }).param)
+        .to eq("keys" => "g i", "inEditable" => true, "handled" => true, "within" => 800)
+
+      data = instance.send(:on, :undo, shortcut: { keys: "g i", within: 1500 })[:data]
+      expect(JSON.parse(data[:reactive_shortcut_param])).to eq("keys" => "g i", "within" => 1500)
+    end
+
+    it "serialises a sequence without flags as the plain String" do
+      expect(described_class.parse({ keys: "g i" }).param).to eq("g i")
+    end
+
+    it "raises on a fourth stroke" do
+      expect { described_class.parse("g i x y") }
+        .to raise_error(ArgumentError, /"g i x y".*at most three/m)
+    end
+
+    it "raises on an unknown key in any stroke, naming that stroke" do
+      expect { described_class.parse("g /") }.to raise_error(ArgumentError, %r{"g /" has an unknown key "/"})
+      expect { described_class.parse("mod+? m") }.to raise_error(ArgumentError, /unknown key "\?"/)
+      expect { described_class.parse("g a+b") }.to raise_error(ArgumentError, /exactly one key/)
+    end
+
+    it "raises with once:, on on() and on_client" do
+      expect { instance.send(:on, :undo, shortcut: "g i", once: true) }
+        .to raise_error(ArgumentError, /"g i" cannot take once:/)
+      expect { instance.send(:on_client, :keydown, js.click("#items"), shortcut: "g i", once: true) }
+        .to raise_error(ArgumentError, /once:/)
+    end
+
+    it "raises on within: for a single chord (there is no next key to wait for)" do
+      expect { described_class.parse({ keys: "mod+k", within: 500 }) }
+        .to raise_error(ArgumentError, /within:.*sequence/m)
+    end
+
+    it "raises on a within: that is not a positive Integer" do
+      [0, -5, 1.5, "1000", nil].each do |bad|
+        expect { described_class.parse({ keys: "g i", within: bad }) }
+          .to raise_error(ArgumentError, /within: is a positive Integer \(ms\)/)
+      end
+    end
+
+    it "names within: among the Hash keys a malformed Hash may take" do
+      expect { described_class.parse({ keys: "g i", wihtin: 5 }) }
+        .to raise_error(ArgumentError, /keys:.*in_editable:.*handled:.*within:/m)
+    end
+  end
+
+  describe "a single chord's markup (pinned: issue #491 must not move it)" do
+    it "is byte-identical for on() and on_client" do
+      expect(instance.send(:on, :undo, shortcut: "mod+z")).to eq(
+        data: {
+          action: "keydown.meta+z@window->reactive#dispatch keydown.ctrl+z@window->reactive#dispatch",
+          reactive_action_param: "undo", reactive_params_param: "{}", reactive_window_param: "true",
+          reactive_shortcut_param: "mod+z"
+        }
+      )
+      expect(instance.send(:on_client, :keydown, js.toggle("#palette"), shortcut: { keys: "esc", in_editable: true })).to eq(
+        data: {
+          action: "keydown.esc@window->reactive#runOps",
+          reactive_ops_param: '{"on":"keydown","window":true,"ops":[["toggle",{"to":"#palette"}]],' \
+                              '"shortcut":{"keys":"esc","inEditable":true}}'
+        }
+      )
+    end
+  end
+
+  # Issue #491: a delete/backspace key filter on an element-bound (or window:)
+  # binding. Stimulus's default key map lacks both keys and throws at keypress
+  # on such a filter, so the descriptor is rendered BARE; the record's `on`
+  # (on_client) or data-reactive-key-param (on()) keeps the filter, which the
+  # client matches itself.
+  describe "a delete/backspace key filter outside shortcut:" do
+    it "renders on_client's descriptor bare and keeps the filter in the record" do
+      data = instance.send(:on_client, "keydown.backspace", js.hide("#chip"), prevent: false)[:data]
+
+      expect(data[:action]).to eq("keydown->reactive#runOps")
+      expect(JSON.parse(data[:reactive_ops_param])).to include("on" => "keydown.backspace", "prevent" => false)
+    end
+
+    {
+      "keydown.delete" => "keydown->reactive#runOps",
+      "keydown.shift+backspace" => "keydown->reactive#runOps",
+      "keyup.ctrl+delete" => "keyup->reactive#runOps"
+    }.each do |event, descriptor|
+      it "renders #{event} as #{descriptor}" do
+        data = instance.send(:on_client, event, js.hide("#chip"))[:data]
+
+        expect(data[:action]).to eq(descriptor)
+        expect(JSON.parse(data[:reactive_ops_param])["on"]).to eq(event)
+      end
+    end
+
+    it "renders a window: binding bare on the window" do
+      data = instance.send(:on_client, "keydown.backspace", js.hide("#chip"), window: true)[:data]
+
+      expect(data[:action]).to eq("keydown@window->reactive#runOps")
+      expect(JSON.parse(data[:reactive_ops_param])).to include("on" => "keydown.backspace", "window" => true)
+    end
+
+    it "renders on()'s descriptor bare and the filter as data-reactive-key-param" do
+      data = instance.send(:on, :undo, event: "keydown.backspace")[:data]
+
+      expect(data[:action]).to eq("keydown->reactive#dispatch")
+      expect(data[:reactive_key_param]).to eq("backspace")
+
+      window = instance.send(:on, :undo, event: "keydown.alt+delete", window: true)[:data]
+      expect(window[:action]).to eq("keydown@window->reactive#dispatch")
+      expect(window[:reactive_key_param]).to eq("alt+delete")
+    end
+
+    it "raises with once: (the bare listener would be spent by the first key of any kind)" do
+      expect { instance.send(:on, :undo, event: "keydown.backspace", once: true) }
+        .to raise_error(ArgumentError, /"keydown.backspace".*once:/m)
+      expect { instance.send(:on_client, "keydown.delete", js.hide("#chip"), once: true) }
+        .to raise_error(ArgumentError, /"keydown.delete".*once:/m)
+    end
+
+    it "leaves a Stimulus key filter, and a custom event named like a key, as they were" do
+      expect(instance.send(:on, :undo, event: "keydown.enter")[:data]).not_to have_key(:reactive_key_param)
+      expect(instance.send(:on, :undo, event: "keydown.enter")[:data][:action]).to eq("keydown.enter->reactive#dispatch")
+      expect(instance.send(:on, :undo, event: "panel.delete")[:data][:action]).to eq("panel.delete->reactive#dispatch")
+      expect(instance.send(:on_client, "panel.backspace", js.hide("#p"))[:data][:action])
+        .to eq("panel.backspace->reactive#runOps")
+    end
+  end
 end

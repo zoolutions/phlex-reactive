@@ -6,6 +6,32 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **Key sequences on `shortcut:` (#491).** `shortcut: "g i"` (two or three
+  space-separated strokes, each a chord: `"mod+k m"`) runs when the keys are
+  pressed in order, each within `within:` ms of the one before
+  (`shortcut: { keys: "g i", within: 1500 }`, default 1000), on `on(...)` and
+  `on_client(:keydown, …)`. Every stroke follows the shortcut rules: nothing
+  while typing in a field unless `in_editable: true`, nothing after a key
+  another handler prevented unless `handled: true`; only the completing stroke
+  is prevented. One page-wide log of strokes serves every root, cleared after
+  a completed sequence, on a Turbo render and on window blur. A fourth stroke,
+  an unknown key in any stroke, `within:` on a single chord and `once:` raise
+  at render. A single chord's markup is unchanged.
+
+### Fixed
+
+- **`keydown.delete` / `keydown.backspace` on an element-bound binding (#491).**
+  `on_client("keydown.backspace", …)` and `on(…, event: "keydown.backspace")`
+  rendered a Stimulus key filter Stimulus's default key map lacks, so every
+  keypress threw `contains unknown key filter: backspace`. They now render the
+  bare event and the client matches the filter (modifiers included, and with
+  `window: true` too); any other key is a complete no-op, and `prevent: false`
+  keeps Backspace's character removal. `phlex/reactive/early` matches it the
+  same way before the controller connects, so typing in the field is never
+  prevented. `once:` on such a binding raises.
+
 ## [0.19.2] - 2026-12-01
 
 ### Fixed
