@@ -2984,6 +2984,10 @@ input(name: "q", role: "combobox", **reactive_listnav(highlight: :first))
   binding.
 - An automatic highlight never scrolls; only a key move scrolls the option
   into view.
+- A list revealed on the client (a `reactive_show` or `js.show` un-hiding
+  the root or the options' group) is not re-highlighted by the reveal itself:
+  the next sync or key move highlights it, and Enter picks the first visible
+  option meanwhile.
 
 It is opt-in because a search box whose Enter submits a form would otherwise
 start activating options. With `reactive_tags_add` on the same input, Enter
