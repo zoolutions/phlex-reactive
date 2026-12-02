@@ -36,8 +36,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   the composition; it no longer picks an option or adds a tag.
 - **One listnav highlight at a time (#492).** Moving the highlight clears it
   from every option the selector matches, so an option highlighted, hidden
-  and shown again no longer comes back as a second highlight; a tag picked
-  without a `reactive_filter` re-syncs the listnav too.
+  and shown again no longer comes back as a second highlight. Under
+  `highlight: :first` a tag picked without a `reactive_filter` moves the
+  highlight on too.
 
 ### Changed
 

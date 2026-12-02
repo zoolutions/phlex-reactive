@@ -236,6 +236,38 @@ test("a stream into a client-only root without a filter re-highlights", async ()
   expect(input().getAttribute("aria-activedescendant")).toBe(option("Cherry").id)
 })
 
+for (const token of [false, true]) {
+  test(`a morph that brings the input into a root whose filter is wired highlights it (token: ${token})`, async () => {
+    const tokenAttr = token ? `data-reactive-token-value="tok"` : ""
+    document.body.innerHTML = `<div id="r" data-controller="reactive" ${tokenAttr} ${FILTER}><div id="panel"></div></div>`
+    await connectRoot()
+
+    // What a morph that opened the panel leaves: new nodes, then turbo:morph-element.
+    document.getElementById("panel").innerHTML = `<input name="q" value=""
+      data-reactive-listnav-option-param="[role=option]" data-reactive-listnav-highlight-param="first">
+      <ul id="list" role="listbox">${OPTIONS}</ul>`
+    document.getElementById("panel").dispatchEvent(new window.Event("turbo:morph-element", { bubbles: true }))
+    await flush()
+    expect(highlighted()).toEqual(["Apple"])
+
+    await type("ban")
+    expect(highlighted()).toEqual(["Banana"])
+    expect(selected()).toEqual(["Banana"])
+    expect(input().getAttribute("aria-activedescendant")).toBe(option("Banana").id)
+  })
+}
+
+test("a filter whose input is missing does not keep the highlight from a stream", async () => {
+  await mount({ rootAttrs: `data-reactive-filter-input='[name="other"]' data-reactive-filter-option="[role=option]"` })
+  expect(highlighted()).toEqual(["Apple"])
+
+  document.getElementById("list").innerHTML = `<li role="option">Cherry</li><li role="option">Date</li>`
+  document.getElementById("r").dispatchEvent(new window.Event("reactive:streamed"))
+  await flush()
+
+  expect(highlighted()).toEqual(["Cherry"])
+})
+
 test("an automatic highlight never scrolls; a key move does", async () => {
   const scrolled = []
   const original = window.HTMLElement.prototype.scrollIntoView

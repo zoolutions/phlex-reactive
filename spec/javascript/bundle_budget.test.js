@@ -255,8 +255,9 @@ const SLACK = 250
 // Issue #492 (reactive_listnav highlight: :first, Home/End, a modified Enter, hidden ancestors and
 // ARIA: the highlight write and sync in the runtime, the seed and marker in bindings) adds 439 B: 45,236 B;
 // its validation fixes (ARIA only under highlight: :first behind a DOM mark, the IME guard, a stream
-// into a client-only root re-runs the bindings' seeds, one option query per key) 64 B: 45,300 B.
-const BUNDLE_GZIP_CEILING = 45_300
+// into a client-only root re-runs the bindings' seeds, one option query per key) 64 B: 45,300 B; the
+// second pass (the listnav sync read live, once per task, for every bindings root) 2 B: 45,302 B.
+const BUNDLE_GZIP_CEILING = 45_302
 const TARGET_BUNDLE_GZIP = 22_700
 // The split core (the runtime + the import table). The monolith was 22,272 B;
 // phase 1 (the loader) brought it to 22,787 B, phase 2 (persist + editors
@@ -355,8 +356,9 @@ const TARGET_BUNDLE_GZIP = 22_700
 // fix (focus_first skips a hidden input) 8 B: 21,238 B; its review fix 2 B: 21,240 B; a disabled
 // control with a tabindex 3 B: 21,243 B.
 // Issue #492 (the listnav highlight write, sync, Home/End caret rule, modified Enter, hidden
-// ancestors, ARIA and the bindings marker) adds 389 B: 21,632 B; its validation fixes 38 B: 21,670 B.
-const CORE_GZIP_CEILING = 21_670
+// ancestors, ARIA and the bindings marker) adds 389 B: 21,632 B; its validation fixes 38 B: 21,670 B;
+// the second pass saves 3 B: 21,667 B.
+const CORE_GZIP_CEILING = 21_667
 const FEATURE_GZIP_CEILINGS = {
   // Issue #319 (bulk selection) took it from 5,360 B to 5,967 B; its review
   // fixes to 6,015 B. Issue #310 (listeners and seeds as closures, no
@@ -386,8 +388,9 @@ const FEATURE_GZIP_CEILINGS = {
   // Issue #466 (reactive_nested_add clear: :reset — sources back to their rendered defaults) to 8,616 B;
   // its review fix (a source two from: keys name is cleared once) to 8,621 B.
   // Issue #492 (the highlight: :first seed, the listnav re-sync after a filter or tags pass) to 8,662 B;
-  // its validation fixes (a stream into a client-only root re-runs the seeds) to 8,709 B.
-  "features/bindings": 8_709,
+  // its validation fixes (a stream into a client-only root re-runs the seeds) to 8,709 B; the second
+  // pass (the listnav sync read live and once per task) to 8,712 B.
+  "features/bindings": 8_712,
   // Issue #336 (render a defer reply now) takes it from 2,845 B to 2,974 B.
   // Issue #464 (a failed defer noted in the busy window) to 2,995 B.
   "features/defer": 2_995,
@@ -540,7 +543,7 @@ const FEATURE_GZIP_CEILINGS = {
 // (+8 B core) 54,507 B; its review fix (+2 B core) 54,509 B; a disabled
 // control with a tabindex (+3 B core) 54,512 B.
 // Issue #492 (listnav highlight: :first and ARIA, +389 B core, +41 B bindings) 54,942 B; its
-// validation fixes (+38 B core, +47 B bindings) 55,027 B.
+// validation fixes (+38 B core, +47 B bindings) 55,027 B; the second pass (-3 B core, +3 B bindings) 55,027 B.
 const SPLIT_TOTAL_GZIP_CEILING = 55_027
 // The maintainer's target for the core. Asserted as the ratchet when met.
 const TARGET_CORE_GZIP = 10 * 1024

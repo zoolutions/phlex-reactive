@@ -39,6 +39,18 @@ function ctx(controller, core) {
   if (!c) {
     contexts.set(controller, (c = { root: controller.element, core, nestedIndex: 0 }))
     if (c.root) rootContexts.set(c.root, c)
+    // reactive_listnav(highlight: :first) catching up (issue #492): once per
+    // task, however many passes ask (a morph runs every seed once per element
+    // it touched), and read live, so a trigger a morph brings counts too.
+    let queued
+    c.listnav = () => {
+      if (queued) return
+      queued = true
+      queueMicrotask(() => {
+        queued = false
+        if (contexts.get(controller) === c) c.core.syncListnav()
+      })
+    }
   }
   return c
 }
@@ -168,10 +180,6 @@ export function connect(controller, core) {
       })
     }
 
-    // Known before the filter's seed runs, so its first pass syncs the
-    // listnav too (reactive_listnav highlight: :first, issue #492).
-    const listing = !c.listnavFirst && (c.listnavFirst = c.root.querySelector?.("[data-reactive-listnav-highlight-param]") != null)
-
     // Option filtering (issue #163) — ONLY when the root declares the binding
     // (reactive_filter emits both attrs together), so a component without one
     // pays two attribute reads. ONE delegated input listener on the root — the
@@ -198,17 +206,6 @@ export function connect(controller, core) {
     // re-marks selected options on the fresh visibility state.
     if (!tagging && (tagging = tagsEnabled(c))) seed(c, () => syncTags(c))
 
-    // reactive_listnav(highlight: :first) (issue #492) — ONLY when the root
-    // owns such a trigger: the first visible option is highlighted at connect,
-    // after a morph and after a stream into the root (reseed), not only after
-    // a filter pass. Registered after the filter and tags seeds, so it sees
-    // the visibility they settle; with a filter bound, its pass syncs already.
-    // (Wired late, by a stream, beside a filter whose seed already ran: sync once now.)
-    if (listing) {
-      seed(c, () => filterEnabled(c) || c.core.syncListnav())
-      if (filterEnabled(c)) c.core.syncListnav()
-    }
-
     // JSON-mode nested rows (issue #208) — ONLY when the root owns a list with
     // `as: :json`, so a form without one pays a single probe (the show/filter/
     // tags gate precedent). ONE delegated input + change listener re-serializes
@@ -224,6 +221,13 @@ export function connect(controller, core) {
     }
   })()
 
+  // reactive_listnav(highlight: :first) (issue #492): its first visible
+  // option is highlighted at connect, after a morph and after a stream into
+  // the root, not only after a filter or tags pass. Every root's: a morph or a
+  // stream can bring the root's first such input. Once per task (c.listnav),
+  // after whatever filter and tags passes ran in it.
+  seed(c, c.listnav)
+
   // Editable text (issue #351). Delegated keys, paste and drop on the root,
   // whether or not it owns an editable yet: a stream can append the first one
   // into a root whose bindings connected for another marker (each handler
@@ -236,9 +240,10 @@ export function connect(controller, core) {
   // wires what it brought. The runtime does that for a token root (its
   // root listener calls reseed); a client-only root has no such listener, so
   // without this its filter, show bindings and listnav highlight (issue #492)
-  // would go stale under a stream. A token root runs them twice: each is an
-  // idempotent re-sync.
-  listen(c, "reactive:streamed", () => reseed(controller))
+  // would go stale under a stream.
+  if (c.root.getAttribute?.("data-reactive-token-value") == null) {
+    listen(c, "reactive:streamed", () => reseed(controller))
+  }
 }
 
 // Whether `root` holds a shared field this root's bindings read (issue #440).
@@ -1164,7 +1169,7 @@ function syncFilter(c) {
       if (owns(el)) el.hidden = visible > 0
     }
   }
-  if (c.listnavFirst) c.core.syncListnav()
+  c.listnav()
 }
 
 // Whether this root declares a tag-chip binding (issue #203) — the connect()
@@ -1325,9 +1330,8 @@ function tagsMarkOptions(c, tags, owns) {
       if (!filterEnabled(c)) el.hidden = false
     }
   }
-  // A highlight: :first listnav catches up either way (issue #492).
   if (filterEnabled(c)) syncFilter(c)
-  else if (c.listnavFirst) c.core.syncListnav()
+  c.listnav()
 }
 
 // A fresh index per nested-row add (issue #208) — strictly monotonic and

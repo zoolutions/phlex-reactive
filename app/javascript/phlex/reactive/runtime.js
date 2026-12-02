@@ -4332,7 +4332,7 @@ export default class extends Controller {
     const aria = trigger.getAttribute?.("data-reactive-listnav-highlight-param") === "first"
     for (const el of all) {
       if (el === chosen) continue
-      el.removeAttribute("data-reactive-highlighted")
+      if (el.hasAttribute("data-reactive-highlighted")) el.removeAttribute("data-reactive-highlighted")
       if (aria && el.hasAttribute("data-reactive-aria-selected")) {
         el.removeAttribute("aria-selected")
         el.removeAttribute("data-reactive-aria-selected")
