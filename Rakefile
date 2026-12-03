@@ -42,6 +42,7 @@ namespace :spec do
     spec/system/drag_scale_spec.rb
     spec/system/media_pending_spec.rb
     spec/system/field_checks_spec.rb
+    spec/system/listnav_reset_spec.rb
     spec/system/persist_form_spec.rb
     spec/system/persist_editors_spec.rb
     spec/system/editable_text_spec.rb

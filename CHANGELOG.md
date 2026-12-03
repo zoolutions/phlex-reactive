@@ -6,6 +6,47 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`js.listnav_reset(to = :root)` (#501).** Starts a `reactive_listnav` over
+  with the query as it is, for a list that re-opens (a `<dialog>`) on its
+  first option when `set_value` fired no `input` because the query was
+  already empty: a `highlight: :first` listnav highlights its first navigable
+  option, every other option's client-written `aria-selected` goes, the
+  input's `aria-activedescendant` names the new one, and the list scrolls back
+  to the top. A plain listnav only clears its highlight; a `focus: true` one is
+  left alone. It takes the trigger or a container (the root by default: every
+  listnav trigger it owns, a nested root's excluded). Actor-only like focus:
+  `broadcast_to(js:)` refuses it.
+
+### Changed
+
+- **A listnav sync that moves the highlight to the first option scrolls its
+  list to the top (#501).** A new query or a hidden group that sends the
+  `highlight: :first` highlight back to the first option resets the scroll
+  boxes between the option and the input, so the option (and a heading above
+  it) shows. A box holding the input, the root and the page are never
+  scrolled; a first highlight (connect, a re-rendered list) does not scroll.
+- **Typing into a `highlight: :first` listnav inside a `reactive_show` root
+  moves the highlight at once (#501).** Without a `reactive_filter` the
+  keystroke's show pass now re-syncs, so a changed query puts the highlight
+  back on the first option before a server search answers, instead of at the
+  morph.
+- **perf: a `reactive_show` pass asks the listnav to re-sync (#501).** A show
+  root with no `highlight: :first` input pays one probe per task (~4 µs,
+  within noise at 200 options); one with such an input now runs the sync the
+  filter pass runs (a show pass over 200 options: 79 → 152 µs in happy-dom,
+  `rake bench:client`'s new show-pass row).
+
+### Fixed
+
+- **`reactive_listnav(highlight: :first)` re-syncs after a show pass (#501).**
+  A `reactive_show` that hid the highlighted option's group left the highlight
+  (and `aria-selected`, and the input's `aria-activedescendant`) on the hidden
+  option, and one that revealed the only navigable options highlighted none.
+  The pass now re-syncs like a filter pass, and so does a
+  `reactive_show_targets` target that flips inside another root.
+
 ## [0.19.4] - 2026-12-02
 
 ### Added

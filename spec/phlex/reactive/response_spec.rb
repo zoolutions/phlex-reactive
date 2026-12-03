@@ -426,6 +426,12 @@ RSpec.describe Phlex::Reactive::Response do
       expect(stream).to include("&quot;show_modal&quot;", "&quot;close_dialog&quot;")
     end
 
+    # Issue #501: the actor's own reply may start its list over.
+    it "allows a listnav_reset op (actor-scoped, mirroring focus)" do
+      stream = counter.reply.with.js(CounterComponent.new(count: 0).js.listnav_reset("[name=q]")).streams.first
+      expect(stream).to include("&quot;listnav_reset&quot;")
+    end
+
     # Issue #471: click is stricter than focus — it activates an element (a
     # link visit, a form submit), so it runs only inside the user's own
     # gesture, never from a reply that lands later.

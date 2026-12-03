@@ -561,6 +561,9 @@ function syncShow(c) {
   syncShowTargets(c, fieldValue)
   syncGroupTargets(c, fieldValue)
   for (const el of moved) showMoved(c, el, reads, scope)
+  // A pass may hide or show options (issue #501): a highlight: :first listnav
+  // catches up, as after a filter pass.
+  c.listnav()
 }
 
 // The transition attrs a show binding may declare (issue #394).
@@ -637,7 +640,7 @@ function syncShowTargets(c, fieldValue) {
   const map = parseShowTargets(c)
   for (const [name, targets] of Object.entries(map)) {
     if (name.startsWith("#")) {
-      applyConditionsTarget(name, targets, fieldValue)
+      applyConditionsTarget(c, name, targets, fieldValue)
       continue
     }
     if (!targets || typeof targets !== "object" || Array.isArray(targets)) continue
@@ -667,9 +670,19 @@ function syncShowTargets(c, fieldValue) {
         }
         match = legacy
       }
-      for (const node of document.querySelectorAll(selector)) node.hidden = !match
+      for (const node of document.querySelectorAll(selector)) hideTarget(c, node, !match)
     }
   }
+}
+
+// Toggle a cross-root show target. One inside another root may hold that
+// root's listnav options (issue #501): its highlight: :first catches up when
+// the target flips (this root's own catches up at the end of the pass).
+function hideTarget(c, node, hidden) {
+  if (node.hidden === hidden) return
+  node.hidden = hidden
+  const root = node.closest?.('[data-controller~="reactive"]')
+  if (root && root !== c.root) rootContexts.get(root)?.listnav?.()
 }
 
 // Apply ONE target-keyed conditions entry (issue #209): "#id" → the DNF
@@ -682,7 +695,7 @@ function syncShowTargets(c, fieldValue) {
 // boxes counts 0, so that target is always decidable, as in-root. A
 // malformed payload warn-skips its one target while siblings still apply;
 // the selector guard is the same id-only allowlist as every cross-root arm.
-function applyConditionsTarget(selector, payload, fieldValue) {
+function applyConditionsTarget(c, selector, payload, fieldValue) {
   if (!guardShowTargetSelector(selector)) return
   const groups = payload && typeof payload === "object" && !Array.isArray(payload) ? payload.any : null
   const fields = dnfGroupFields(groups)
@@ -693,7 +706,7 @@ function applyConditionsTarget(selector, payload, fieldValue) {
   if (fields.every((name) => fieldValue(name) === null) && !countsOnly(groups)) return // no owned field — leave it be
   const match = anyOfAllsMatches(groups, fieldValue)
   if (match === null) return // unreachable after dnfGroupFields, kept fail-closed
-  for (const node of document.querySelectorAll(selector)) node.hidden = !match
+  for (const node of document.querySelectorAll(selector)) hideTarget(c, node, !match)
 }
 
 // The declared cross-root show-target map (issue #164): a JSON object of

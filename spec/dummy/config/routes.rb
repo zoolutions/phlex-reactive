@@ -85,6 +85,7 @@ Rails.application.routes.draw do
   get "notes_fill" => "demos#notes_fill" # issue #374: js.set_value
   get "link_picker" => "demos#link_picker" # issue #492: reactive_listnav(highlight: :first) over links
   get "link_picker/visit/:item" => "demos#link_picker_visit"
+  get "listnav_reset" => "demos#listnav_reset" # issue #501: show-pass re-sync and js.listnav_reset
   get "item_picker" => "demos#item_picker" # issue #442: one delegated binding for a list (:trigger, from:, within:)
   get "kept_selection" => "demos#kept_selection" # issue #369: keep: on client ops survives a morph
   get "field_checks" => "demos#field_checks" # issues #394-#396: same:, digits:/after:, show transitions

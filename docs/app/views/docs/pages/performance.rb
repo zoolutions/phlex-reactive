@@ -1086,6 +1086,19 @@ module Views
                 end
                 li do
                   strong { 'engine-relative. ' }
+                  plain 'A show pass over 200 options, half under a '
+                  code { 'reactive_show' }
+                  plain ' (issue #501): with a '
+                  code { 'highlight: :first' }
+                  plain ' input it now re-syncs the highlight, ~152 µs per change over happy-dom, up '
+                  plain 'from ~79 µs: the listnav sync a filter keystroke also runs, on top of a show pass '
+                  plain 'that is cheaper than a filter pass (the filter keystroke, ~190 µs, also matches '
+                  plain 'and hides every option). A show root without one pays '
+                  plain 'one probe per task: ~83 µs, up from ~78 µs, within noise on a loaded machine. '
+                  plain 'Per-change, method-level.'
+                end
+                li do
+                  strong { 'engine-relative. ' }
                   code { 'recompute' }
                   plain ' on a 30-input calculator (read every declared input, run the reducer, write '
                   plain 'one output): ~23 µs per keystroke over happy-dom, down from ~31 µs (~25%). This '

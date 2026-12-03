@@ -56,3 +56,36 @@ for (const [label, highlight] of [["plain", false], ["highlight: :first", true]]
     })
   })
 }
+
+// The show pass (issue #501): one change to the field a reactive_show reads,
+// hiding or showing a group of options. Under highlight: :first the listnav
+// then re-syncs (a microtask); a show root with no listnav pays the probe.
+async function mountShow(id, highlight) {
+  const options = []
+  for (let i = 0; i < OPTIONS / 2; i++) options.push(`<li role="option">Option ${i}</li>`)
+  const wrapper = document.createElement("div")
+  wrapper.innerHTML = `<div id="${id}" data-controller="reactive">
+    <input name="kind" value="">
+    <input name="q" value="" data-reactive-listnav-option-param="[role=option]"
+      ${highlight ? 'data-reactive-listnav-highlight-param="first"' : ""}>
+    <ul>${options.join("")}</ul>
+    <ul data-reactive-show='{"any":[[{"field":"kind","equals":""}]]}'>${options.join("")}</ul></div>`
+  const root = wrapper.firstElementChild
+  document.body.appendChild(root)
+  const controller = buildController(root)
+  controller.connect()
+  await tick()
+  return root.querySelector("input[name=kind]")
+}
+
+for (const [label, highlight] of [["plain", false], ["highlight: :first", true]]) {
+  const kind = await mountShow(`show-${highlight}`, highlight)
+  let k = 0
+  group(`show pass, listnav ${label} (${OPTIONS} options, half under a reactive_show)`, () => {
+    bench("show pass (one change)", async () => {
+      kind.value = k++ % 2 ? "" : "b"
+      kind.dispatchEvent(new window.Event("input", { bubbles: true }))
+      await Promise.resolve()
+    })
+  })
+}

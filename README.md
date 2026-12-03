@@ -691,7 +691,7 @@ Use in controllers: `render turbo_stream: Counter.replace(counter)`.
 | `on(:action, once: true)` | Fire at most once, then unbind (Stimulus's native `:once`). |
 | `on(:track, event: "drop", prevent: false)` | Keep the event's **native default** on an element-bound trigger: the client skips its `preventDefault`. See [Keep the native default](#keep-the-native-default--prevent-false). |
 | `on_client(:click, js.toggle("#menu"))` | **Client-only** trigger: applies declared DOM ops with ZERO round trip — no token, no POST, ever. Takes the same `window:`/`once:`/`outside:` modifiers, `debounce:`/`throttle:` waits (ms) and `prevent: false` as `on`, plus `detail:` (run only when `event.detail` carries the listed values). See [Client-only ops](#client-only-ops-on_client--js--zero-round-trips). |
-| `js` | The immutable op builder behind `on_client`: `show`/`hide`/`toggle` (the `hidden` attribute, with an optional `transition:` and `expanded:`), `add_class`/`remove_class`/`toggle_class`, `set_attr`/`remove_attr`/`toggle_attr` (allowlisted names; `toggle_attr` also flips between two values), `focus`/`focus_first`/`blur`, `show_modal`/`close_dialog` (a real modal `<dialog>`), `copy_media` (copy `src`/`srcset`/`alt` from a server-rendered `<img>`, no URL argument), `text` (set `textContent` — XSS-safe), `set_value` (set a field's live `.value` and dispatch `input`), `dispatch`, `submit` (requestSubmit the target's own form, optionally through a `submitter:`), `click` (the browser's own activation of the first match: a link visits, a submit button submits; never server-pushed), `paste_into` (read the clipboard into a field, gesture-gated), `preview_file` (paint a chosen image file onto an `img` through an object URL the client makes and revokes), `check_group` (tick or untick a checkbox group, then re-sync its bindings), and `persist_state`/`persist_clear` (the `reactive_persist` draft) — chainable. `keep: true` on the visibility, class and attr ops makes their result survive a morph. |
+| `js` | The immutable op builder behind `on_client`: `show`/`hide`/`toggle` (the `hidden` attribute, with an optional `transition:` and `expanded:`), `add_class`/`remove_class`/`toggle_class`, `set_attr`/`remove_attr`/`toggle_attr` (allowlisted names; `toggle_attr` also flips between two values), `focus`/`focus_first`/`blur`, `show_modal`/`close_dialog` (a real modal `<dialog>`), `copy_media` (copy `src`/`srcset`/`alt` from a server-rendered `<img>`, no URL argument), `text` (set `textContent` — XSS-safe), `set_value` (set a field's live `.value` and dispatch `input`), `listnav_reset` (start a `reactive_listnav` over on its first option), `dispatch`, `submit` (requestSubmit the target's own form, optionally through a `submitter:`), `click` (the browser's own activation of the first match: a link visits, a submit button submits; never server-pushed), `paste_into` (read the clipboard into a field, gesture-gated), `preview_file` (paint a chosen image file onto an `img` through an object URL the client makes and revokes), `check_group` (tick or untick a checkbox group, then re-sync its bindings), and `persist_state`/`persist_clear` (the `reactive_persist` draft) — chainable. `keep: true` on the visibility, class and attr ops makes their result survive a morph. |
 | `reactive_field(:param, **attrs)` | The attribute hash that binds a control to an action param (no magic `name:`) — spread onto any control: `input(**reactive_field(:value, value: @record.name))`, `select(**reactive_field(:status)) { … }`. |
 | `reactive_shared_field(name:, value: nil, **attrs)` | A control inside a **nested** component that its host's actions post too (#434): `input(type: "hidden", **reactive_shared_field(name: "item[choice]", value: @choice))`. Collected by its own component and by the next server component above it, one level only, and read by that host's client bindings (`reactive_show`, `disable: true`, `reactive_enable`, show targets, computes; #440); `name:` is the host's param, verbatim (never re-scoped); a blank name raises at render. See *Nested reactive components compose* below. |
 | `reactive_editable(:name, multiline: false, placeholder: nil, on_enter: nil, on_escape: :revert, spellcheck: true)` | A plain-text **editable element** as a field (issue #351): `h3(**reactive_editable(:title)) { @card.title }`. Its text travels under the scope-aware `name`: with `multiline: true` its line breaks are sent as `\n`; a single-line field (the default) folds them to spaces; a morph keeps the focused element's text and caret (attributes still morph); paste is plain text; Enter runs `on_enter:` (a single-line field swallows it); Escape reverts. `reactive_dirty` and `reactive_persist` treat it like an input. See the [Editable text](https://phlex-reactive.zoolutions.llc/docs/editable-text) page. |
@@ -2954,7 +2954,10 @@ not the arrows, not Enter, not Escape.
 **Highlight the first option — `highlight: :first`.** A results list is
 expected to open its top match on "type, Enter". Opt in and the first
 navigable option stays highlighted whenever none is — at connect, after every
-`reactive_filter` pass, and after a morph or a stream changed the root:
+`reactive_filter` pass, after a `reactive_show` pass (the root's own, or
+another root's `reactive_show_targets` hiding or showing an element that
+holds this listnav's options), and after a morph or a stream changed the
+root:
 
 ```ruby
 input(name: "q", role: "combobox", **reactive_listnav(highlight: :first))
@@ -2982,12 +2985,31 @@ input(name: "q", role: "combobox", **reactive_listnav(highlight: :first))
   modified click opens it. A button option ignores the modifier.
 - Escape is not bound: the highlight stays, and closing the list is your own
   binding.
-- An automatic highlight never scrolls; only a key move scrolls the option
-  into view.
-- A list revealed on the client (a `reactive_show` or `js.show` un-hiding
-  the root or the options' group) is not re-highlighted by the reveal itself:
-  the next sync or key move highlights it, and Enter picks the first visible
-  option meanwhile.
+- An automatic highlight never scrolls the page; only a key move scrolls the
+  option into view. When a sync moves the highlight back to the first option
+  (a new query, a group hidden under it), the list it sits in is scrolled back
+  to the top, so a group heading above the first option shows. Only the
+  scroll boxes between the option and the input are reset: a scrolled panel
+  that holds the input (or the root, or the page) stays where it is.
+- A list revealed by a `js.show` op (un-hiding the root or the options'
+  group) is not re-highlighted by the reveal itself: the next sync or key
+  move highlights it, and Enter picks the first visible option meanwhile. A
+  `reactive_show` reveal re-syncs.
+- **Start over — `js.listnav_reset`** (#501). A list that re-opens (in a
+  `<dialog>`, a popover) should open on its first option, but with the query
+  already empty `set_value` fires no `input`, so no filter pass runs and the
+  highlight the arrows left stays. `listnav_reset` puts it back on the first
+  navigable option with the query as it is, drops every other option's
+  client-written ARIA, and scrolls the list to the top:
+
+  ```ruby
+  button(**on_client(:click, js.show_modal("#picker").set_value("[name=q]", "").listnav_reset("[name=q]")))
+  ```
+
+  It takes the trigger (the input) or a container (`:root`, the default:
+  every listnav trigger the root owns; a nested root's are its own). On a
+  listnav without `highlight:` it clears the highlight; a `focus: true` one is
+  left alone. **Actor-only like focus**: refused in `broadcast_to(js:)`.
 
 It is opt-in because a search box whose Enter submits a form would otherwise
 start activating options. With `reactive_tags_add` on the same input, Enter
@@ -3910,7 +3932,7 @@ Notifications::Badge.broadcast_to(user, :alerts,
 ```
 
 `broadcast_to` with `js:` **refuses the actor-only ops** (`focus`/`focus_first`/`blur`/
-`show_modal`/`close_dialog`/`submit`/`click`/`paste_into`/`preview_file`/`persist_state`/`persist_clear`/`check_group`/`set_value` raise
+`show_modal`/`close_dialog`/`submit`/`click`/`paste_into`/`preview_file`/`persist_state`/`persist_clear`/`check_group`/`set_value`/`listnav_reset` raise
 `ArgumentError`): broadcasting focus (or a modal) would steal it in every subscriber's tab, a
 broadcast submit would force-submit every subscriber's form, and a broadcast
 clipboard read, draft write, selection change or field write would be hostile — these

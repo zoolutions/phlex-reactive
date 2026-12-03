@@ -145,10 +145,10 @@ module Views
               (unknown ops warn-and-skip), an attribute allowlist enforced twice (build time
               AND interpret time), and an **actor-only tier** — `focus`, `focus_first`, `blur` (#399),
               `show_modal` / `close_dialog` (#365),
-              `submit` (#226), `paste_into` (#228), `persist_state` / `persist_clear`, `check_group` (#342) and `set_value` (#374) are allowed from the actor's own
+              `submit` (#226), `paste_into` (#228), `persist_state` / `persist_clear`, `check_group` (#342), `set_value` (#374) and `listnav_reset` (#501) are allowed from the actor's own
               gesture or reply (`on_client` / `reply.js` / a reducer's `$ops` — though the
               reducer builder deliberately omits `paste_into` and `check_group`, and has no
-              `show_modal` / `close_dialog` verbs — the raw pairs still interpret) but **refused in
+              `show_modal` / `close_dialog` / `listnav_reset` verbs — the raw pairs still interpret) but **refused in
               broadcasts**: a broadcast op must never steal focus in, force-submit a form
               from, read the clipboard of, or overwrite a field in, every subscriber's tab. `click` (#471)
               is a **never-server-pushed** tier above it: it follows a link or submits a form, so

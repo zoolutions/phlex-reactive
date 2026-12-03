@@ -848,7 +848,7 @@ module Views
               `to: :root` / `global: true` — when the element exists but sits
               outside the op's scope (the root itself, a nested reactive root, or
               elsewhere in the document). Production stays silent. `focus`/`focus_first`/`blur`/
-              `show_modal`/`close_dialog`/`submit`/`paste_into`/`preview_file`/`set_value` are allowed here (an
+              `show_modal`/`close_dialog`/`submit`/`paste_into`/`preview_file`/`set_value`/`listnav_reset` are allowed here (an
               actor's own gesture) but **rejected** from a broadcast — stealing focus
               in every subscriber's tab, opening a modal on every subscriber's screen,
               force-submitting every subscriber's form, reading every
