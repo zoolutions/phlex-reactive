@@ -4,7 +4,7 @@ require "system_helper"
 
 # Issue #501: reactive_listnav(highlight: :first) catches up after a show pass,
 # and js.listnav_reset re-opens a list on its first option, scrolled to the top.
-RSpec.describe "Listnav re-sync and listnav_reset", :split_client, type: :system do
+RSpec.describe "Listnav re-sync and listnav_reset", type: :system do
   def highlighted(within) = find("#{within} [data-reactive-highlighted]")
 
   it "moves the highlight when a show pass hides and reveals its group" do
