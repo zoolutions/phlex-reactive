@@ -1,0 +1,64 @@
+README.md
+  s_da69d5a3633c9f::t_694ee6e8629558 694,2957-2959,2987-3010,3933
+spec/dummy/app/controllers/demos_controller.rb
+  s_da69d5a3633c9f::t_3f66275290a0d1 439-443
+docs/app/views/docs/pages/performance.rb
+  s_da69d5a3633c9f::t_f6785b56028435 1089-1097
+docs/app/views/docs/pages/broadcasting.rb
+  s_da69d5a3633c9f::t_694ee6e8629558 209,563-564,569-571
+lib/phlex/reactive/streamable.rb
+  s_da69d5a3633c9f::t_a269dd17d6b775 48-49,61
+lib/phlex/reactive/js.rb
+  s_da69d5a3633c9f::t_a269dd17d6b775 397-413
+spec/javascript/reactive_listnav_resync.test.js
+  s_da69d5a3633c9f::t_77026824ef5028 1-156,158-257,259-287,290-361
+  s_da69d5a3633c9f::t_f1297b64a8cbbf 157,258
+  s_da69d5a3633c9f::t_c91304572129a5 288-289
+benchmark/client/listnav.bench.js
+  s_da69d5a3633c9f::t_e87ea2b94daf9a 59-91
+spec/phlex/reactive/response_spec.rb
+  s_da69d5a3633c9f::t_5c94db0fb29b20 429-434
+spec/system/listnav_reset_spec.rb
+  s_da69d5a3633c9f::t_49e1a314df0c45 1-2,4-6,8-48
+  s_da69d5a3633c9f::t_b7ea3032630eda 3
+  s_da69d5a3633c9f::t_a0da3f6d1fb2e2 7
+docs/app/views/docs/pages/security.rb
+  s_da69d5a3633c9f::t_694ee6e8629558 148
+spec/phlex/reactive/js_spec.rb
+  s_da69d5a3633c9f::t_5c94db0fb29b20 232-250
+app/javascript/phlex/reactive/runtime.js
+  s_da69d5a3633c9f::t_c91304572129a5 258,266-269,271,4513-4515,4527,4544
+  s_da69d5a3633c9f::t_adb0c192665f95 257,259-265,270,272-273,1819-1828,1831-1833,3278-3281,4486,4512,4524-4526,4528-4543
+  s_da69d5a3633c9f::t_f7c9aae8c8aa30 1829-1830
+spec/dummy/config/routes.rb
+  s_da69d5a3633c9f::t_3f66275290a0d1 88
+spec/dummy/app/components/listnav_reset_component.rb
+  s_da69d5a3633c9f::t_3f66275290a0d1 1-15,17-27,30,33-52
+  s_da69d5a3633c9f::t_49e1a314df0c45 16,28-29,31-32
+spec/requests/js_broadcast_spec.rb
+  s_da69d5a3633c9f::t_5c94db0fb29b20 211-221
+app/javascript/phlex/reactive/features/bindings.js
+  s_da69d5a3633c9f::t_adb0c192665f95 564-566,643,673,678-687,698,709
+spec/javascript/bundle_budget.test.js
+  s_da69d5a3633c9f::t_05f362c74c69b6 275-277,381-382,415-416,576-577
+docs/app/views/docs/pages/actions_events.rb
+  s_da69d5a3633c9f::t_694ee6e8629558 634,646-652
+CHANGELOG.md
+  s_da69d5a3633c9f::t_694ee6e8629558 9-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "05aa84970fc26ad4ea2cb4fa1567e3bfbfc79c0a",
+  "prompts": {},
+  "sessions": {
+    "s_da69d5a3633c9f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "700394c6-baba-4e9f-a511-9fec64d68106",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
