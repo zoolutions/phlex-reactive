@@ -1,0 +1,47 @@
+spec/dummy/app/components/listnav_reset_component.rb
+  s_da69d5a3633c9f::t_e5dafd7547db38 49
+app/javascript/phlex/reactive/reactive_controller.min.js
+  ai_agent 6,8
+spec/dummy/public/vendor/core.js
+  ai_agent 6,8
+app/javascript/phlex/reactive/core.min.js.map
+  ai_agent 5,8-9
+spec/javascript/reactive_listnav_resync.test.js
+  s_da69d5a3633c9f::t_840315951c4d48 215-223,227-228,302,311,359,361-362,402-415
+README.md
+  s_da69d5a3633c9f::t_e5dafd7547db38 2957-2960
+docs/app/views/docs/pages/actions_events.rb
+  s_da69d5a3633c9f::t_e5dafd7547db38 646-651
+app/javascript/phlex/reactive/reactive_controller.min.js.map
+  ai_agent 5,21-22
+app/javascript/phlex/reactive/core.min.js
+  ai_agent 6,8
+spec/system/listnav_reset_spec.rb
+  s_da69d5a3633c9f::t_e5dafd7547db38 48-63
+docs/app/views/docs/pages/performance.rb
+  s_da69d5a3633c9f::t_e5dafd7547db38 1094-1096
+spec/dummy/public/vendor/reactive_controller.js
+  ai_agent 6,8
+spec/javascript/bundle_budget.test.js
+  s_da69d5a3633c9f::t_3c026a2e8aff40 276-278
+app/javascript/phlex/reactive/runtime.js
+  s_da69d5a3633c9f::t_e5dafd7547db38 4528-4530
+docs/app/views/docs/pages/security.rb
+  s_da69d5a3633c9f::t_460897eb10867c 151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c3009d428e21fa0599eac398e1368e9e2632c55d",
+  "prompts": {},
+  "sessions": {
+    "s_da69d5a3633c9f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "700394c6-baba-4e9f-a511-9fec64d68106",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
