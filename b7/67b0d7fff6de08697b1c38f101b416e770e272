@@ -1,0 +1,45 @@
+CHANGELOG.md
+  s_da69d5a3633c9f::t_a2e0416b3f5252 26-34
+spec/dummy/public/vendor/core.js
+  ai_agent 1,5-6,8
+spec/javascript/reactive_listnav_resync.test.js
+  s_da69d5a3633c9f::t_0e58aa3e7f98ad 362-391
+spec/dummy/public/vendor/reactive_controller.js
+  ai_agent 1,6,8
+lib/phlex/reactive/streamable.rb
+  s_da69d5a3633c9f::t_a2e0416b3f5252 252
+app/javascript/phlex/reactive/core.min.js.map
+  ai_agent 5,8-9
+app/javascript/phlex/reactive/core.min.js
+  ai_agent 1,5-6,8
+app/javascript/phlex/reactive/reactive_controller.min.js
+  ai_agent 1,6,8
+README.md
+  s_da69d5a3633c9f::t_a2e0416b3f5252 2990-2992
+spec/javascript/bundle_budget.test.js
+  s_da69d5a3633c9f::t_188163dd8f893a 276-277,381-383,577-579
+app/javascript/phlex/reactive/runtime.js
+  s_da69d5a3633c9f::t_a2e0416b3f5252 261,266-272,3280-3281,4528,4545
+app/javascript/phlex/reactive/reactive_controller.min.js.map
+  ai_agent 5,21-22
+docs/app/views/docs/pages/example_notifications.rb
+  s_da69d5a3633c9f::t_a2e0416b3f5252 165
+docs/app/views/docs/pages/example_client_ops.rb
+  s_da69d5a3633c9f::t_a2e0416b3f5252 851
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b767b0d7fff6de08697b1c38f101b416e770e272",
+  "prompts": {},
+  "sessions": {
+    "s_da69d5a3633c9f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "700394c6-baba-4e9f-a511-9fec64d68106",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
