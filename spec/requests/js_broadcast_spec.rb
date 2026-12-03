@@ -208,6 +208,17 @@ RSpec.describe "broadcast_js_to (issue #97)", type: :request do
       .to raise_error(ArgumentError, /show_modal/)
   end
 
+  # Issue #501: listnav_reset moves the actor's highlight — broadcasting it
+  # would reset every subscriber's open list mid-navigation.
+  it "rejects listnav_reset, as a chain or a raw pair" do
+    js = TodoItemComponent.new(todo: Todo.new).js
+
+    expect { TodoItemComponent.broadcast_to("alerts", js: js.listnav_reset("[name=q]")) }
+      .to raise_error(ArgumentError, /listnav_reset/)
+    expect { Phlex::Reactive.broadcast_to("alerts", js: [["listnav_reset", { "to" => "@root" }]]) }
+      .to raise_error(ArgumentError, /listnav_reset/)
+  end
+
   # Issue #471: click activates an element (follows a link, submits a form) —
   # broadcasting it would navigate or submit on every subscriber's page.
   it "rejects a click op, as a chain or a raw pair" do

@@ -45,7 +45,8 @@ module Phlex
       # focus, on every screen at once; set_value (issue #374) would overwrite
       # every subscriber's field; preview_file (issue #375) would read every
       # subscriber's file input; click (issue #471) would follow a link or
-      # submit a form on every subscriber's page. They
+      # submit a form on every subscriber's page; listnav_reset (issue #501)
+      # would reset every subscriber's open list. They
       # belong to the actor's own reply (reply.js) or gesture (on_client / a
       # reducer's $ops), never a broadcast — except click, which reply.js
       # refuses too (Phlex::Reactive::JS::GESTURE_OPS): bind it with on_client
@@ -57,6 +58,7 @@ module Phlex
         preview_file
         set_value
         click
+        listnav_reset
       ].freeze
       # Refused as a FLAG, on any op (issue #369): keep: records client state in
       # the tab that ran the op, so a broadcast carrying it would plant that

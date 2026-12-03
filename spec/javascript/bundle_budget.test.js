@@ -272,7 +272,9 @@ const SLACK = 250
 // third (a root without a highlight: :first input returns after one probe) 17 B: 45,319 B.
 // On top of #491 (45,398 B), #492 adds 498 B: 45,896 B; its review fixes (no stream reseed twice on a lazy
 // shell, Escape's IME guard, a hidden root) 51 B: 45,947 B.
-const BUNDLE_GZIP_CEILING = 45_947
+// Issue #501 (the listnav_reset op, the show-pass and cross-root re-sync, the list scroll) adds
+// 261 B: 46,208 B.
+const BUNDLE_GZIP_CEILING = 46_208
 const TARGET_BUNDLE_GZIP = 22_700
 // The split core (the runtime + the import table). The monolith was 22,272 B;
 // phase 1 (the loader) brought it to 22,787 B, phase 2 (persist + editors
@@ -376,7 +378,8 @@ const TARGET_BUNDLE_GZIP = 22_700
 // ancestors, ARIA and the bindings marker) adds 389 B: 21,632 B; its validation fixes 38 B: 21,670 B;
 // the second pass saves 3 B: 21,667 B; the third adds 10 B: 21,677 B.
 // On top of #491 (21,835 B), #492 adds 428 B: 22,263 B; its review fixes 1 B: 22,264 B.
-const CORE_GZIP_CEILING = 22_264
+// Issue #501 (the listnav_reset op, its reset and the list scroll) adds 215 B: 22,479 B.
+const CORE_GZIP_CEILING = 22_479
 const FEATURE_GZIP_CEILINGS = {
   // Issue #319 (bulk selection) took it from 5,360 B to 5,967 B; its review
   // fixes to 6,015 B. Issue #310 (listeners and seeds as closures, no
@@ -409,7 +412,8 @@ const FEATURE_GZIP_CEILINGS = {
   // its validation fixes (a stream into a client-only root re-runs the seeds) to 8,709 B; the second
   // pass (the listnav sync read live and once per task) to 8,712 B; the third (a filter root's own
   // seed asks for it) to 8,719 B; its review fix (no second stream reseed on a lazy shell) to 8,762 B.
-  "features/bindings": 8_762,
+  // Issue #501 (the listnav re-sync after a show pass and a cross-root show target) to 8,807 B.
+  "features/bindings": 8_807,
   // Issue #336 (render a defer reply now) takes it from 2,845 B to 2,974 B.
   // Issue #464 (a failed defer noted in the busy window) to 2,995 B.
   "features/defer": 2_995,
@@ -569,7 +573,8 @@ const FEATURE_GZIP_CEILINGS = {
 // the third (+10 B core, +7 B bindings) 55,044 B.
 // On top of #491 (55,104 B), #492 (+428 B core, +98 B bindings) 55,630 B; its review fixes
 // (+1 B core, +43 B bindings) 55,674 B.
-const SPLIT_TOTAL_GZIP_CEILING = 55_674
+// Issue #501 (listnav_reset, the show-pass re-sync; +215 B core, +45 B bindings) 55,934 B.
+const SPLIT_TOTAL_GZIP_CEILING = 55_934
 // The maintainer's target for the core. Asserted as the ratchet when met.
 const TARGET_CORE_GZIP = 10 * 1024
 

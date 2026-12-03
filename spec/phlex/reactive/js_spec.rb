@@ -229,6 +229,25 @@ RSpec.describe Phlex::Reactive::JS do
     end
   end
 
+  # --- Issue #501: listnav_reset — start a listnav over ---
+
+  describe "#listnav_reset" do
+    it "defaults to the root (every listnav trigger the root owns)" do
+      expect(JSON.parse(js.listnav_reset.to_json)).to eq([["listnav_reset", { "to" => "@root" }]])
+    end
+
+    it "serializes a selector and global:" do
+      expect(JSON.parse(js.listnav_reset("[name=q]").to_json)).to eq([["listnav_reset", { "to" => "[name=q]" }]])
+      expect(JSON.parse(js.listnav_reset("#d", global: true).to_json).dig(0, 1)).to include("global" => true)
+    end
+
+    it "chains after the ops that reopen a list" do
+      ops = js.show_modal("#d").set_value("[name=q]", "").listnav_reset("[name=q]").ops
+      expect(ops.map(&:first)).to eq(%w[show_modal set_value listnav_reset])
+      expect { described_class.assert_ops_allowed!(ops) }.not_to raise_error
+    end
+  end
+
   # --- Issue #471: click — activate the target as a user click would ---
 
   describe "#click" do

@@ -436,6 +436,11 @@ class DemosController < ActionController::Base
     render html: %(<p data-testid="visited">Visited #{ERB::Util.h(params[:item])}</p>).html_safe, layout: true
   end
 
+  # Issue #501: a listnav that catches up after a show pass, and listnav_reset.
+  def listnav_reset
+    render_component ListnavResetComponent.new
+  end
+
   # ?lazy=1: on the lazily loaded controller layout (issue #273), so clicks
   # land before the root connects.
   def item_picker

@@ -254,6 +254,23 @@ const STREAMED = "reactive:streamed"
 // id aria-activedescendant can name.
 const listnavQueries = new WeakMap()
 let listnavIds = 0
+// Per trigger, the option its last highlight write chose (issue #501): a sync
+// that moves the highlight off it to the first option scrolls its list.
+const listnavShown = new WeakMap()
+// The listnav_reset op's way into a controller's private reset (issue #501),
+// set by the class's static block.
+let resetListnav
+// What listnav_reset looks for inside a container it matched.
+const LISTNAV_TRIGGER = "[data-reactive-listnav-option-param]"
+
+// Take the list a first option sits in back to the top (issue #501): every
+// scrolled ancestor up to the root, never the page (an automatic move must not
+// jump the viewport, so no scrollIntoView), so a group heading above it shows.
+function scrollList(option, root) {
+  for (let node = option.parentElement; node; node = node === root ? null : node.parentElement) {
+    if (node.scrollTop) node.scrollTop = 0
+  }
+}
 
 // A keydown an IME is composing with (its Enter commits the composition, its
 // arrows move among the candidates): never a listnav or tags key.
@@ -1799,6 +1816,21 @@ const CLIENT_OPS = Object.freeze({
   // clipboard or the focus. ACTOR-ONLY (BROADCAST_REFUSED_OPS server-side).
   set_value: (el, args) => setFieldValue(el, String(args.value ?? "")),
 
+  // Start a listnav over (issue #501): the matched trigger, or every listnav
+  // trigger inside a matched container that the container's root owns (a
+  // nested root's are its own). A highlight: :first one highlights its first
+  // navigable option with an unchanged query; a plain one clears its
+  // highlight; a focus-mode one is left alone. ACTOR-ONLY like focus
+  // (BROADCAST_REFUSED_OPS server-side).
+  listnav_reset: (el) => {
+    const root = el.closest?.(ROOT)
+    const triggers = el.matches?.(LISTNAV_TRIGGER) ? [el] : (el.querySelectorAll?.(LISTNAV_TRIGGER) ?? [])
+    for (const trigger of triggers) {
+      const controller = trigger.closest(ROOT) === root && rootControllers.get(root)
+      if (controller) resetListnav(controller, trigger)
+    }
+  },
+
   // Client-only drafts (issue #239): merge a flat state bag into the root's
   // reactive_persist draft / forget the draft. ACTOR-ONLY like focus/submit
   // (BROADCAST_REFUSED_OPS server-side) — rewriting or wiping every
@@ -3243,6 +3275,10 @@ export default class extends Controller {
     token: String, // signed identity token (component + record gid/state)
   }
 
+  static {
+    resetListnav = (controller, trigger) => controller.#resetListnavTrigger(trigger)
+  }
+
   #tokenCache // freshest token, threaded synchronously across queued requests
   #debounceTimers = new Map() // trigger element -> Map(key -> { timer, flush }) pending run
   #throttleTimers = new Map() // trigger element -> Map(action or record key -> suppression timer)
@@ -4447,6 +4483,7 @@ export default class extends Controller {
       }
     }
     chosen?.setAttribute("data-reactive-highlighted", "true")
+    listnavShown.set(trigger, chosen)
     if (!aria) return
     if (!chosen) return trigger.removeAttribute("aria-activedescendant")
     if (!chosen.hasAttribute("aria-selected")) {
@@ -4472,7 +4509,10 @@ export default class extends Controller {
 
   // One highlight: :first trigger: a highlight that is no longer navigable
   // goes, with its ARIA, and the first navigable option takes it when none
-  // has it, and when the query changed since the last sync.
+  // has it, and when the query changed since the last sync. A highlight that
+  // moved to the first option off the one the last write chose takes its list
+  // to the top (issue #501); the first highlight (connect, a list with none
+  // before) does not scroll.
   #syncListnavTrigger(trigger) {
     const event = { currentTarget: trigger }
     const all = this.#listnavAll(event)
@@ -4481,7 +4521,27 @@ export default class extends Controller {
     let chosen = options.find((el) => el.hasAttribute("data-reactive-highlighted"))
     if (listnavQueries.has(trigger) && listnavQueries.get(trigger) !== query) chosen = undefined
     listnavQueries.set(trigger, query)
-    this.#listnavHighlight(trigger, all, chosen ?? options[0])
+    chosen ??= options[0]
+    const last = listnavShown.get(trigger)
+    this.#listnavHighlight(trigger, all, chosen)
+    if (chosen && last && chosen !== last && chosen === options[0]) scrollList(chosen, this.element)
+  }
+
+  // The listnav_reset op on one trigger this root owns (issue #501): forget
+  // the highlight and start over with the query as it is. highlight: :first
+  // puts it on the first navigable option (its ARIA with it, every other
+  // option's client-written ARIA gone) and scrolls its list to the top; a
+  // plain listnav only clears it; focus mode has no highlight to reset.
+  #resetListnavTrigger(trigger) {
+    const event = { currentTarget: trigger }
+    if (this.#listnavFocusMode(event)) return
+    const all = this.#listnavAll(event)
+    const first = trigger.getAttribute("data-reactive-listnav-highlight-param") === "first"
+    const chosen = first ? this.#listnavOptions(event, all)[0] : undefined
+    // Recorded, so the sync a set_value earlier in the chain queued keeps it.
+    if (first) listnavQueries.set(trigger, trigger.value ?? "")
+    this.#listnavHighlight(trigger, all, chosen)
+    if (chosen) scrollList(chosen, this.element)
   }
 
   // The option elements this root owns (skips nested reactive roots, issue #15),

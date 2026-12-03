@@ -631,7 +631,7 @@ module Views
 
               `reactive_listnav(highlight: :first)` (#492) keeps the **first visible
               option highlighted** whenever none is (at connect, after a filter pass,
-              a morph or a stream), so "type, Enter" opens the top match. A changed
+              a `reactive_show` pass (#501), a morph or a stream), so "type, Enter" opens the top match. A changed
               query puts the highlight back on the first option. Home/End move it while
               the query is empty (`ctrl` always), `meta`/`ctrl`+Enter clicks the option
               with that modifier held, Escape is left to you, and the highlight is
@@ -642,6 +642,14 @@ module Views
               ```
 
               In both modes an option under a `hidden` ancestor is skipped.
+
+              A list that re-opens on its first option with the query unchanged (a
+              `<dialog>`) starts over with `js.listnav_reset` (#501): the first navigable
+              option takes the highlight and its ARIA, and the list scrolls back to the top.
+
+              ```ruby
+              js.show_modal("#picker").set_value("[name=q]", "").listnav_reset("[name=q]")
+              ```
 
               **Conditional confirm (#179).** `confirm:` also takes a Hash to warn
               *only when the field values look suspect* — soft-validation before submit,

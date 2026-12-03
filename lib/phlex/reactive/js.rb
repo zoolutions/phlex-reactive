@@ -394,6 +394,23 @@ module Phlex
         append("close_dialog", target_args(to, global:))
       end
 
+      # --- Listnav (issue #501) ---
+      #
+      # listnav_reset(to = :root) — start a reactive_listnav over with the
+      # query as it is: the matched trigger, or every listnav trigger the
+      # matched container's root owns. A highlight: :first one highlights its
+      # first navigable option (with its ARIA; every other option's
+      # client-written ARIA goes) and scrolls its list to the top; a plain one
+      # clears its highlight; a focus: true one is left alone. For a list that
+      # re-opens (a <dialog>) on its first option even when the query did not
+      # change, so no filter pass ran:
+      #   js.show_modal("#picker").set_value("[name=q]", "").listnav_reset("[name=q]")
+      # ACTOR-ONLY like focus: a broadcast would reset every subscriber's list.
+
+      def listnav_reset(to = :root, global: false)
+        append("listnav_reset", target_args(to, global:))
+      end
+
       # --- Submit (issue #226) ---
       #
       # submit(to = :root) — requestSubmit() the TARGET'S OWN form: the target
