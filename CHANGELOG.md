@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0.rc1] - 2026-12-03
+
+The first release candidate for 1.0. The code is the same as 0.19.5. It
+supports Phlex 2 and Phlex 3 (phlex-rails 3.0.0.beta2 or later, Rails 8.0+),
+and CI runs both.
+
+## [0.19.5] - 2026-12-03
+
 ### Added
 
 - **`js.listnav_reset(to = :root)` (#501).** Starts a `reactive_listnav` over
@@ -4913,7 +4921,9 @@ room for dogfood fixes.
   scaffolds a reactive component (and an RSpec spec when the app uses RSpec),
   state-backed by default or record-backed with `--record`.
 
-[Unreleased]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.4...HEAD
+[Unreleased]: https://github.com/mhenrixon/phlex-reactive/compare/v1.0.0.rc1...HEAD
+[1.0.0.rc1]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.5...v1.0.0.rc1
+[0.19.5]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.4...v0.19.5
 [0.19.4]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.3...v0.19.4
 [0.19.3]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.2...v0.19.3
 [0.19.2]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.1...v0.19.2
