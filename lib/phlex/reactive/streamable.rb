@@ -249,6 +249,7 @@ module Phlex
               "every screen — render the dialog open or closed, with data: { reactive_modal: true }, instead. " \
               "Broadcasting preview_file reads every subscriber's chosen file onto their page. " \
               "Broadcasting click follows a link or submits a form on every subscriber's page. " \
+              "Broadcasting listnav_reset resets every subscriber's open list. " \
               "These are actor concerns (reply.js / on_client / $ops); click is never server-pushed — " \
               "reply.js refuses it too: bind it with on_client (or a raw [\"click\", …] pair in a reducer's $ops)."
           end

@@ -258,16 +258,18 @@ let listnavIds = 0
 // that moves the highlight off it to the first option scrolls its list.
 const listnavShown = new WeakMap()
 // The listnav_reset op's way into a controller's private reset (issue #501),
-// set by the class's static block.
+// set by a static field of the class.
 let resetListnav
 // What listnav_reset looks for inside a container it matched.
 const LISTNAV_TRIGGER = "[data-reactive-listnav-option-param]"
 
-// Take the list a first option sits in back to the top (issue #501): every
-// scrolled ancestor up to the root, never the page (an automatic move must not
-// jump the viewport, so no scrollIntoView), so a group heading above it shows.
-function scrollList(option, root) {
-  for (let node = option.parentElement; node; node = node === root ? null : node.parentElement) {
+// Take the list a first option sits in back to the top (issue #501), so a
+// group heading above it shows: every scrolled ancestor below the first one
+// that holds the trigger. Never one holding the input (a panel, the root, the
+// page) — an automatic move must not scroll the field away, so no
+// scrollIntoView either.
+function scrollList(option, trigger) {
+  for (let node = option.parentElement; node && !node.contains(trigger); node = node.parentElement) {
     if (node.scrollTop) node.scrollTop = 0
   }
 }
@@ -3275,9 +3277,8 @@ export default class extends Controller {
     token: String, // signed identity token (component + record gid/state)
   }
 
-  static {
-    resetListnav = (controller, trigger) => controller.#resetListnavTrigger(trigger)
-  }
+  // A static field, not a static block (Safari 16.4): the op's way in.
+  static #listnavReset = (resetListnav = (controller, trigger) => controller.#resetListnavTrigger(trigger))
 
   #tokenCache // freshest token, threaded synchronously across queued requests
   #debounceTimers = new Map() // trigger element -> Map(key -> { timer, flush }) pending run
@@ -4524,7 +4525,7 @@ export default class extends Controller {
     chosen ??= options[0]
     const last = listnavShown.get(trigger)
     this.#listnavHighlight(trigger, all, chosen)
-    if (chosen && last && chosen !== last && chosen === options[0]) scrollList(chosen, this.element)
+    if (chosen && last && chosen !== last && chosen === options[0]) scrollList(chosen, trigger)
   }
 
   // The listnav_reset op on one trigger this root owns (issue #501): forget
@@ -4541,7 +4542,7 @@ export default class extends Controller {
     // Recorded, so the sync a set_value earlier in the chain queued keeps it.
     if (first) listnavQueries.set(trigger, trigger.value ?? "")
     this.#listnavHighlight(trigger, all, chosen)
-    if (chosen) scrollList(chosen, this.element)
+    if (chosen) scrollList(chosen, trigger)
   }
 
   // The option elements this root owns (skips nested reactive roots, issue #15),

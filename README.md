@@ -2987,8 +2987,9 @@ input(name: "q", role: "combobox", **reactive_listnav(highlight: :first))
 - An automatic highlight never scrolls the page; only a key move scrolls the
   option into view. When a sync moves the highlight back to the first option
   (a new query, a group hidden under it), the list it sits in is scrolled back
-  to the top — every scrolled ancestor up to the root, so a group heading
-  above the first option shows.
+  to the top, so a group heading above the first option shows. Only the
+  scroll boxes between the option and the input are reset: a scrolled panel
+  that holds the input (or the root, or the page) stays where it is.
 - A list revealed by a `js.show` op (un-hiding the root or the options'
   group) is not re-highlighted by the reveal itself: the next sync or key
   move highlights it, and Enter picks the first visible option meanwhile. A

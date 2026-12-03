@@ -359,3 +359,33 @@ test("a sync that keeps the highlight, and the connect seed, do not scroll", asy
   expect(highlighted()).toEqual(["Apricot"])
   expect(list.scrollTop).toBe(20)
 })
+
+test("the scroll reset leaves a scrolled ancestor that holds the input alone (only the list goes back)", async () => {
+  const options = ["Apple", "Apricot", "Banana", "Cherry"].map((name) => `<li role="option">${name}</li>`).join("")
+  document.body.innerHTML = `<div id="r" data-controller="reactive"
+      data-reactive-filter-input='[name="q"]' data-reactive-filter-option="[role=option]">
+    <div id="panel"><input name="q" value="" ${LISTNAV} ${FIRST}><ul id="list" role="listbox">${options}</ul></div></div>`
+  const controller = await connect()
+  for (let i = 0; i < 3; i++) controller.listnavNext(key())
+  const root = document.getElementById("r")
+  const panel = document.getElementById("panel")
+  const list = document.getElementById("list")
+  root.scrollTop = 400
+  panel.scrollTop = 900
+  list.scrollTop = 60
+
+  input().value = "a"
+  input().dispatchEvent(new window.Event("input", { bubbles: true }))
+  await flush()
+  expect(highlighted()).toEqual(["Apple"])
+  expect(list.scrollTop).toBe(0)
+  expect(panel.scrollTop).toBe(900)
+  expect(root.scrollTop).toBe(400)
+
+  controller.listnavNext(key())
+  list.scrollTop = 60
+  run(controller, [["listnav_reset", { to: "[name=q]" }]])
+  expect(list.scrollTop).toBe(0)
+  expect(panel.scrollTop).toBe(900)
+  expect(root.scrollTop).toBe(400)
+})

@@ -23,10 +23,15 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - **A listnav sync that moves the highlight to the first option scrolls its
   list to the top (#501).** A new query or a hidden group that sends the
-  `highlight: :first` highlight back to the first option resets every scrolled
-  ancestor up to the root, so the option (and a heading above it) shows. The
-  page itself is never scrolled; a first highlight (connect, a re-rendered
-  list) does not scroll.
+  `highlight: :first` highlight back to the first option resets the scroll
+  boxes between the option and the input, so the option (and a heading above
+  it) shows. A box holding the input, the root and the page are never
+  scrolled; a first highlight (connect, a re-rendered list) does not scroll.
+- **Typing into a `highlight: :first` listnav inside a `reactive_show` root
+  moves the highlight at once (#501).** Without a `reactive_filter` the
+  keystroke's show pass now re-syncs, so a changed query puts the highlight
+  back on the first option before a server search answers, instead of at the
+  morph.
 - **perf: a `reactive_show` pass asks the listnav to re-sync (#501).** A show
   root with no `highlight: :first` input pays one probe per task (~4 µs,
   within noise at 200 options); one with such an input now runs the sync the
