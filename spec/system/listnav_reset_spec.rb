@@ -45,4 +45,20 @@ RSpec.describe "Listnav re-sync and listnav_reset", type: :system do
     expect(page.evaluate_script("document.getElementById('fruit-list').scrollTop")).to eq(0)
     expect(find("[data-testid='fruit-heading']")).to be_visible
   end
+
+  # The scroll proof without a close in between (hiding the dialog may drop
+  # the scroll offset on its own): listnav_reset itself takes the list back.
+  it "scrolls the open list back to the top and highlights the first option" do
+    visit "/listnav_reset"
+    find("[data-testid='open']").click
+    query = find("[data-testid='fruit-query']")
+    query.send_keys(:end)
+    expect(page).to have_css("[data-fruit][data-reactive-highlighted]", count: 1, text: "Mango")
+    expect(page.evaluate_script("document.getElementById('fruit-list').scrollTop")).to be > 0
+
+    find("[data-testid='start-over']").click
+
+    expect(page).to have_css("[data-fruit][data-reactive-highlighted]", count: 1, text: "Apple")
+    expect(page.evaluate_script("document.getElementById('fruit-list').scrollTop")).to eq(0)
+  end
 end

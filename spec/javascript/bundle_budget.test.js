@@ -273,8 +273,9 @@ const SLACK = 250
 // On top of #491 (45,398 B), #492 adds 498 B: 45,896 B; its review fixes (no stream reseed twice on a lazy
 // shell, Escape's IME guard, a hidden root) 51 B: 45,947 B.
 // Issue #501 (the listnav_reset op, the show-pass and cross-root re-sync, the list scroll) adds
-// 261 B: 46,208 B; its validation fixes (the scroll stops at the input, a static field) save 1 B: 46,207 B.
-const BUNDLE_GZIP_CEILING = 46_207
+// 261 B: 46,208 B; its validation fixes (the scroll stops at the input, a static field) save 1 B: 46,207 B;
+// its review fix (a re-render is not a move: last.isConnected) 4 B: 46,211 B.
+const BUNDLE_GZIP_CEILING = 46_211
 const TARGET_BUNDLE_GZIP = 22_700
 // The split core (the runtime + the import table). The monolith was 22,272 B;
 // phase 1 (the loader) brought it to 22,787 B, phase 2 (persist + editors

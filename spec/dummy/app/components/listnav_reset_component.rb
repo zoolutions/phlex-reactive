@@ -46,6 +46,7 @@ class ListnavResetComponent < ApplicationComponent
         p(data: { testid: "fruit-heading" }) { "Fruit" }
         FRUIT.each { |name| div(role: "option", data: { fruit: "", testid: "fruit-#{name.downcase}" }, style: "height: 30px") { name } }
       end
+      button(**mix(on_client(:click, js.listnav_reset("[name=q]")), data: { testid: "start-over" })) { "Start over" }
       button(**mix(on_client(:click, js.close_dialog("#fruit-dialog")), data: { testid: "close" })) { "Close" }
     end
   end

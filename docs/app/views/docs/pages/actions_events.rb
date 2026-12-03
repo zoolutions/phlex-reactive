@@ -643,9 +643,12 @@ module Views
 
               In both modes an option under a `hidden` ancestor is skipped.
 
-              A list that re-opens on its first option with the query unchanged (a
-              `<dialog>`) starts over with `js.listnav_reset` (#501): the first navigable
-              option takes the highlight and its ARIA, and the list scrolls back to the top.
+              A list that re-opens (a `<dialog>`) should start on its first option. Clearing
+              the query is not enough when it was already empty: `set_value` then fires no
+              `input`, so nothing re-syncs. `js.listnav_reset` (#501) starts over with the
+              query as it is: the first navigable option takes the highlight and its ARIA,
+              and the list scrolls back to the top. The example clears a query that may not
+              be empty, then resets:
 
               ```ruby
               js.show_modal("#picker").set_value("[name=q]", "").listnav_reset("[name=q]")

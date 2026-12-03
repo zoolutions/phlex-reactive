@@ -212,12 +212,20 @@ test("listnav_reset moves a highlight the arrows left, with an unchanged query",
 })
 
 test("listnav_reset on the root (or a container) resets every listnav trigger inside it", async () => {
-  const controller = await mountPicker()
-  controller.listnavNext(key())
+  document.body.innerHTML = `<div id="r" data-controller="reactive">
+    <input name="q" value="" data-reactive-listnav-option-param="[data-a]" ${FIRST}>
+    <div role="option" data-a>A1</div><div role="option" data-a>A2</div>
+    <input name="p" value="" data-reactive-listnav-option-param="[data-b]" ${FIRST}>
+    <div role="option" data-b>B1</div><div role="option" data-b>B2</div></div>`
+  const controller = await connect()
+  controller.listnavNext(key(document.querySelector("[name=q]")))
+  controller.listnavNext(key(document.querySelector("[name=p]")))
+  expect(highlighted()).toEqual(["A2", "B2"])
 
   run(controller, [["listnav_reset", { to: "@root" }]])
 
-  expect(highlighted()).toEqual(["Only B"])
+  expect(highlighted()).toEqual(["A1", "B1"])
+  expect(selected()).toEqual(["A1", "B1"])
 })
 
 test("listnav_reset after a set_value in the same chain leaves one highlight on the first option", async () => {
@@ -291,7 +299,7 @@ function scrollBox(list) {
   list.style.overflowY = "auto"
 }
 
-async function mountScrolling({ filter = false } = {}) {
+async function mountScrolling({ filter = false, scrolled = 0 } = {}) {
   const options = ["Apple", "Apricot", "Banana", "Blueberry", "Cherry", "Date"]
     .map((name) => `<li role="option">${name}</li>`)
     .join("")
@@ -300,6 +308,7 @@ async function mountScrolling({ filter = false } = {}) {
     <input name="q" value="" ${LISTNAV} ${FIRST}>
     <ul id="list" role="listbox">${options}</ul></div>`
   scrollBox(document.getElementById("list"))
+  document.getElementById("list").scrollTop = scrolled
   return connect()
 }
 
@@ -347,9 +356,10 @@ test("a sync that moves the highlight scrolls its list, never the page", async (
 })
 
 test("a sync that keeps the highlight, and the connect seed, do not scroll", async () => {
-  const controller = await mountScrolling({ filter: true })
+  const controller = await mountScrolling({ filter: true, scrolled: 40 })
   const list = document.getElementById("list")
-  expect(list.scrollTop).toBe(0)
+  expect(highlighted()).toEqual(["Apple"])
+  expect(list.scrollTop).toBe(40) // the seed highlighted the first option without scrolling
   controller.listnavNext(key())
   list.scrollTop = 20
 
@@ -388,4 +398,19 @@ test("the scroll reset leaves a scrolled ancestor that holds the input alone (on
   expect(list.scrollTop).toBe(0)
   expect(panel.scrollTop).toBe(900)
   expect(root.scrollTop).toBe(400)
+})
+
+test("a re-render that replaces the options does not scroll the list (the highlight did not move)", async () => {
+  await mountScrolling()
+  const list = document.getElementById("list")
+  expect(highlighted()).toEqual(["Apple"])
+  list.scrollTop = 60 // the user wheel-scrolled; the highlight stays on Apple
+
+  // A morph or stream rendered the options again: new nodes, no client highlight.
+  list.innerHTML = ["Apple", "Apricot", "Banana", "Blueberry"].map((name) => `<li role="option">${name}</li>`).join("")
+  list.dispatchEvent(new window.Event("turbo:morph-element", { bubbles: true }))
+  await flush()
+
+  expect(highlighted()).toEqual(["Apple"])
+  expect(list.scrollTop).toBe(60)
 })

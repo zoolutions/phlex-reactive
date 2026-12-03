@@ -4525,7 +4525,9 @@ export default class extends Controller {
     chosen ??= options[0]
     const last = listnavShown.get(trigger)
     this.#listnavHighlight(trigger, all, chosen)
-    if (chosen && last && chosen !== last && chosen === options[0]) scrollList(chosen, trigger)
+    // last.isConnected: a re-render (morph, stream) that replaced the options
+    // is not a move, and must not scroll a list the user scrolled.
+    if (chosen && last?.isConnected && chosen !== last && chosen === options[0]) scrollList(chosen, trigger)
   }
 
   // The listnav_reset op on one trigger this root owns (issue #501): forget

@@ -2954,9 +2954,10 @@ not the arrows, not Enter, not Escape.
 **Highlight the first option — `highlight: :first`.** A results list is
 expected to open its top match on "type, Enter". Opt in and the first
 navigable option stays highlighted whenever none is — at connect, after every
-`reactive_filter` pass, after a `reactive_show` pass (in the root, or a
-`reactive_show_targets` target inside it), and after a morph or a stream
-changed the root:
+`reactive_filter` pass, after a `reactive_show` pass (the root's own, or
+another root's `reactive_show_targets` hiding or showing an element that
+holds this listnav's options), and after a morph or a stream changed the
+root:
 
 ```ruby
 input(name: "q", role: "combobox", **reactive_listnav(highlight: :first))
