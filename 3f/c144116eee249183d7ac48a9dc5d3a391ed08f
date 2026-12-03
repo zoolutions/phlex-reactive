@@ -1,0 +1,21 @@
+spec/system/listnav_reset_spec.rb
+  s_da69d5a3633c9f::t_3ef629bfad0f0b 7
+Rakefile
+  s_da69d5a3633c9f::t_3ef629bfad0f0b 45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3fc144116eee249183d7ac48a9dc5d3a391ed08f",
+  "prompts": {},
+  "sessions": {
+    "s_da69d5a3633c9f": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "700394c6-baba-4e9f-a511-9fec64d68106",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
