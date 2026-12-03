@@ -1,0 +1,19 @@
+spec/javascript/reactive_shortcut_sequence.test.js
+  s_62c9e7aa2446c8::t_b369c35cd68cd1 1-103,111-491,493-559
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2b4e2c60aa5f4f9cb2427c755ec491aff5e2ba2c",
+  "prompts": {},
+  "sessions": {
+    "s_62c9e7aa2446c8": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "31f1c0a0-7bf7-4d3b-b19f-1f14bbad2e9c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
