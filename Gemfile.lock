@@ -1,7 +1,7 @@
 PATH
   remote: .
   specs:
-    phlex-reactive (0.19.5)
+    phlex-reactive (1.0.0.rc1)
       globalid (~> 1.0)
       phlex-rails (>= 2.0, < 4)
       railties (>= 7.1, < 9.0)
@@ -525,7 +525,7 @@ CHECKSUMS
   pgmq-ruby (0.7.1) sha256=d5057dd16fb2bc2668978a942809749b4a27092ff92c904fc96ebab5ebc418f5
   phlex (3.0.0.beta2) sha256=51553e5be14ba6e233251d3b62b39fca7e0401e19c911d5a6416cc75751ec0b3
   phlex-rails (3.0.0.beta2) sha256=0fef74dc4c85dc72c0d07816a5b71feadf56709936fde38573f66d8123fbe540
-  phlex-reactive (0.19.5)
+  phlex-reactive (1.0.0.rc1)
   playwright-ruby-client (1.64.0) sha256=a30df6435a26a09dccb664260e1aaed49de2c2d97a67c7ee7b03ab84755af755
   pp (0.6.4) sha256=dfcb0fce700c41456265922884f9fe195d7fbb0674a3578e6c0f69588e82b570
   prettyprint (0.2.1) sha256=d555d57ea6d7cf001d4774b693546a6bd88bec1e778ddffb5c60b68ceec4b7d4

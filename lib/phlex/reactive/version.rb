@@ -2,6 +2,6 @@
 
 module Phlex
   module Reactive
-    VERSION = "0.19.5"
+    VERSION = "1.0.0.rc1"
   end
 end
