@@ -751,6 +751,19 @@ test("an except_submitter selector that does not parse skips the record, warned 
   expect(warns.some((w) => w.includes("except_submitter") && w.includes("[[nope"))).toBe(true)
 })
 
+test("an except_submitter selector that does not parse skips the record even without a submitter", () => {
+  const form = { matches: submitter().matches } // parses the selector like any element
+  const root = makeRoot({}, { "data-reactive-verbose": "true" })
+  const controller = buildController(root)
+  const ops = { on: "turbo:submit-end", except_submitter: "[[nope", ops: [["toggle", { to: "@root" }]] }
+  const event = makeEvent({ type: "turbo:submit-end", ops, currentTarget: root, target: form })
+  event.detail = { success: true, formSubmission: { submitter: null } }
+
+  const warns = captureWarns(() => controller.runOps(event))
+  expect(root.hidden).toBe(false)
+  expect(warns.some((w) => w.includes("[[nope"))).toBe(true)
+})
+
 test("a record without except_submitter runs whatever the submitter is (today's behaviour)", () => {
   const root = makeRoot()
   const controller = buildController(root)

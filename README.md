@@ -1825,8 +1825,9 @@ The submitter is `event.detail.formSubmission.submitter` for Turbo's
 `submit`. A submit without one (`requestSubmit()` with no button) never
 matches, so the ops run. A selector the browser cannot parse skips the binding
 (warned under `verbose_errors`). An empty or non-String value raises at render,
-and so do `once:` (a first skipped submit would leave the binding dead) and
-`shortcut:` (a key event has no submitter).
+and so do `once:` (a first skipped submit would leave the binding dead) and any
+event but `submit` or a namespaced custom event such as `turbo:submit-end` (a
+`click` or `keydown` has no submitter, so the option would be ignored).
 
 **Several bindings on one element (#271).** Each `on_client` call emits one
 self-describing **binding record** — its descriptor, flags, `confirm:` and ops —

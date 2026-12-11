@@ -548,8 +548,9 @@ module Phlex
         # The submitter is event.detail.formSubmission.submitter (Turbo's
         # turbo:submit-start/-end) or event.submitter (a native submit). No
         # submitter (requestSubmit() without one) never matches, so the ops
-        # run. A skip is a complete no-op, like a detail: miss. once: and
-        # shortcut: raise (a key event carries no submitter).
+        # run. A skip is a complete no-op, like a detail: miss. once: raises,
+        # and so does any event but submit or a namespaced custom event (a
+        # click or keydown carries no submitter).
         #
         # Issue #393: `debounce:` (trailing edge) and `throttle:` (leading edge)
         # wait the way on()'s do — non-negative Integer milliseconds, never both,
@@ -624,7 +625,7 @@ module Phlex
           keeps_default!("on_client(#{event.inspect})", prevent, shortcut) unless prevent == true
           window_bound = window || outside || !shortcut.nil?
           client_within!(event, within, window:, outside:, shortcut:, once:) unless within.nil?
-          client_except_submitter!(event, except_submitter, shortcut:, once:) unless except_submitter.nil?
+          client_except_submitter!(event, except_submitter, once:) unless except_submitter.nil?
           keep_default = !prevent && !window_bound
           record = client_binding_record(event, ops, window_bound:, outside:, once:, confirm:, detail:, keep_default:,
             within:, except_submitter:)
@@ -1877,19 +1878,22 @@ module Phlex
         end
 
         # Issue #504: validate on_client's except_submitter: — a non-empty CSS
-        # selector, on a binding whose event can carry a submitter and that
-        # can survive a skip.
-        def client_except_submitter!(event, except_submitter, shortcut:, once:)
+        # selector, on a binding whose event can carry a submitter (a native
+        # submit, or a namespaced custom event such as turbo:submit-end) and
+        # that can survive a skip. Any other DOM event (click, keydown — a
+        # shortcut: included) has no submitter, so the option would be
+        # silently ignored.
+        def client_except_submitter!(event, except_submitter, once:)
           label = "on_client(#{event.inspect})"
           unless except_submitter.is_a?(String) && !except_submitter.strip.empty?
             raise ArgumentError,
               "#{label} except_submitter: takes a non-empty CSS selector String naming the submit buttons " \
               "to skip (e.g. except_submitter: \"[formaction]\"), got #{except_submitter.inspect}"
           end
-          if shortcut
+          unless event == "submit" || event.include?(":")
             raise ArgumentError,
-              "#{label} except_submitter: reads the submit button of a submit event — a key event has none; " \
-              "drop shortcut:"
+              "#{label} except_submitter: reads the submit button of a submit event — #{event} has no " \
+              "submitter; bind submit, turbo:submit-start or turbo:submit-end"
           end
           return unless once
 

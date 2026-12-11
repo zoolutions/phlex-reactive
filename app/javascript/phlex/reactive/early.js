@@ -134,7 +134,8 @@ function enqueue(event, el, descs, win, prevent) {
 // filter does not match the key — typing in the field is left alone — and
 // when it is a key sequence (issue #491), which is never replayed. And it
 // misses (issue #504) when its except_submitter matches the submit's button,
-// or does not parse — a submit by that button still posts before connect.
+// or does not parse (with a submitter or without) — a submit by that button
+// still posts before connect.
 const outside = (el, target, within) => {
   try {
     return !el.contains(target.closest(within)?.parentElement ?? null)
@@ -143,8 +144,9 @@ const outside = (el, target, within) => {
   }
 }
 const excluded = (event, selector) => {
+  const submitter = event.detail?.formSubmission?.submitter ?? event.submitter
   try {
-    return !!(event.detail?.formSubmission?.submitter ?? event.submitter)?.matches(selector)
+    return !!(submitter ?? event.target)?.matches?.(selector) && !!submitter
   } catch {
     return true
   }

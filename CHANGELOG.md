@@ -18,8 +18,9 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   matches, so the ops run; a skip is a complete no-op, before connect too
   (`phlex/reactive/early` neither prevents nor queues it). A selector that does
   not parse skips the binding (warned under `verbose_errors`). An empty or
-  non-String value, `once:` and `shortcut:` raise at render. Records without
-  the key are unchanged.
+  non-String value, `once:`, and any event but `submit` or a namespaced custom
+  event (a `click` has no submitter) raise at render. Records without the key
+  are unchanged.
 
 ## [1.0.0.rc1] - 2026-12-03
 

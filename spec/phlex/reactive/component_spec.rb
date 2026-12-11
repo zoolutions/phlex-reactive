@@ -1807,9 +1807,25 @@ RSpec.describe Phlex::Reactive::Component do
         .to raise_error(ArgumentError, /except_submitter: cannot combine with once:/)
     end
 
+    it "accepts except_submitter: on submit and on a namespaced custom event (turbo:submit-start/-end)" do
+      %w[submit turbo:submit-start turbo:submit-end app:sent].each do
+        expect(binding_record(instance.send(:on_client, it, ops, except_submitter: "[formaction]")))
+          .to include("except_submitter" => "[formaction]")
+      end
+    end
+
+    # A plain DOM event other than submit carries no submitter: the option
+    # would be silently ignored, so it fails at render.
+    %i[click change input keydown formdata].each do |event|
+      it "raises for except_submitter: on #{event} (it carries no submitter)" do
+        expect { instance.send(:on_client, event, ops, except_submitter: "[formaction]") }
+          .to raise_error(ArgumentError, /except_submitter: .*no submitter/)
+      end
+    end
+
     it "raises for except_submitter: with shortcut: (a key event carries no submitter)" do
       expect { instance.send(:on_client, :keydown, ops, shortcut: "mod+k", except_submitter: "[formaction]") }
-        .to raise_error(ArgumentError, /except_submitter: .*shortcut:/)
+        .to raise_error(ArgumentError, /except_submitter: .*no submitter/)
     end
 
     it "raises the shared guided error for a confirm: that is neither String nor Hash" do

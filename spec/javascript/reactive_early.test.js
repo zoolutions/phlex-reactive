@@ -853,11 +853,11 @@ test("listens for trigger types of roots added after start (MutationObserver)", 
 // prevent: false trigger keeps its native default before connect (issue #433);
 // 1,875 B since a within: miss is neither queued nor prevented (issue #442);
 // 2,001 B since a delete/backspace filter on a bare descriptor is matched and a
-// key sequence is not queued (issue #491); 2,060 B since a submit by an
+// key sequence is not queued (issue #491); 2,075 B since a submit by an
 // except_submitter: button is neither queued nor prevented (issue #504).
-test("early.min.js gzips to at most 2,060 bytes", () => {
+test("early.min.js gzips to at most 2,075 bytes", () => {
   const built = readFileSync(join(import.meta.dir, "../../app/javascript/phlex/reactive/early.min.js"))
-  expect(gzipSync(built, { level: 9 }).length).toBeLessThanOrEqual(2060)
+  expect(gzipSync(built, { level: 9 }).length).toBeLessThanOrEqual(2075)
 })
 
 // --- reactive_controller.js: connect() marks, announces and drains ------------
@@ -1038,9 +1038,12 @@ test("an except_submitter selector that does not parse is a skip before connect 
       <form data-action="submit->reactive#runOps" data-reactive-ops-param='${record}'><button id="go">Go</button></form>
     </div>`)
 
-  const event = submitBy(root.querySelector("form"), root.querySelector("#go"))
+  const form = root.querySelector("form")
+  const event = submitBy(form, root.querySelector("#go"))
+  const unnamed = submitBy(form, null) // no submitter: the selector still decides
 
   expect(event.defaultPrevented).toBe(false)
+  expect(unnamed.defaultPrevented).toBe(false)
   expect(state().queue).toHaveLength(0)
 })
 

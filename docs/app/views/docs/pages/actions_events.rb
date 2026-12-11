@@ -548,7 +548,8 @@ module Views
               submit it. (Once the controller is connected, a binding whose key
               filter, `detail:`, `except_submitter:` or spent `once:` skips the event leaves it alone;
               before that, `phlex/reactive/early` prevents every firing that matches a
-              descriptor.) Some listeners only observe an event and need the browser to
+              descriptor, except a `within:` or `except_submitter:` miss, which it neither
+              prevents nor queues.) Some listeners only observe an event and need the browser to
               carry on: a drop zone built from a native `<input type="file">` stretched
               over an area gets the dropped file only when nothing cancelled the
               `drop`. `prevent: false` (#433) skips the `preventDefault` for that

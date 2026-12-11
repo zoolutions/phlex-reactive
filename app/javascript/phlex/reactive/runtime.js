@@ -4228,13 +4228,14 @@ export default class extends Controller {
 
   // Issue #504: true when the event's submitter matches the record's
   // except_submitter selector. No submitter never matches, so the ops run. A
-  // selector that does not parse (Ruby cannot check CSS) skips the record, as
-  // a within: one does, warned under verbose_errors.
+  // selector that does not parse (Ruby cannot check CSS) skips the record
+  // whether or not there is a submitter — the event's target parses it then —
+  // as a within: one does, warned under verbose_errors.
   #submitterExcluded(selector, event) {
     const submitter = submitterOf(event)
-    if (!submitter) return false
     try {
-      return submitter.matches?.(selector) === true
+      const hit = (submitter ?? event.target)?.matches?.(selector) === true
+      return submitter != null && hit
     } catch {
       if (this.#verboseEnabled()) console.warn(`[phlex-reactive] on_client except_submitter: ${JSON.stringify(selector)} is not a selector — nothing ran`)
       return true
