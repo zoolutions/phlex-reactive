@@ -70,8 +70,9 @@ const FEATURES = ENTRIES.filter((name) => name.startsWith("features/"))
 // and keypress take a key filter) 4 B: 2,001 B. Issue #504 (a submit by an except_submitter:
 // button, or one whose selector does not parse, is neither queued nor prevented) adds 59 B: 2,060 B;
 // its review fix (the selector is parsed without a submitter too) 15 B: 2,075 B; its validation
-// fixes (the document element parses it for a document-targeted event; a key, not truthiness) 8 B: 2,083 B.
-const EARLY_GZIP_BUDGET = 2083
+// fixes (the document element parses it for a document-targeted event; a key, not truthiness) 8 B: 2,083 B;
+// the second pass (a submitter that is no element is never excluded, as in runOps) 1 B: 2,084 B.
+const EARLY_GZIP_BUDGET = 2084
 // How far a ceiling may sit above the real size: the rounding it is set with.
 const SLACK = 250
 
