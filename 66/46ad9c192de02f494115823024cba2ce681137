@@ -1,0 +1,21 @@
+app/javascript/phlex/reactive/early.js
+  s_e9b31c9d7b22ee::t_705e011a4d2471 149
+spec/javascript/reactive_early.test.js
+  s_e9b31c9d7b22ee::t_d67c72d69f2a2e 1082-1092
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6646ad9c192de02f494115823024cba2ce681137",
+  "prompts": {},
+  "sessions": {
+    "s_e9b31c9d7b22ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "752f3bc5-4539-44f2-8833-0680d3960a6c",
+        "model": "unknown"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
