@@ -1,0 +1,21 @@
+spec/phlex/reactive/component_spec.rb
+  s_e9b31c9d7b22ee::t_ba4d2e50e4a3d6 1767-1814
+spec/dummy/app/controllers/demos_controller.rb
+  s_e9b31c9d7b22ee::t_e56f364bb3e174 668
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8cdadbe8da1fbfeab0e5e7f39e641b580681b645",
+  "prompts": {},
+  "sessions": {
+    "s_e9b31c9d7b22ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "752f3bc5-4539-44f2-8833-0680d3960a6c",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "mhenrixon <mikael@mhenrixon.com>"
+    }
+  }
+}
