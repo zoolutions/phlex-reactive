@@ -853,11 +853,11 @@ test("listens for trigger types of roots added after start (MutationObserver)", 
 // prevent: false trigger keeps its native default before connect (issue #433);
 // 1,875 B since a within: miss is neither queued nor prevented (issue #442);
 // 2,001 B since a delete/backspace filter on a bare descriptor is matched and a
-// key sequence is not queued (issue #491); 2,075 B since a submit by an
+// key sequence is not queued (issue #491); 2,083 B since a submit by an
 // except_submitter: button is neither queued nor prevented (issue #504).
-test("early.min.js gzips to at most 2,075 bytes", () => {
+test("early.min.js gzips to at most 2,083 bytes", () => {
   const built = readFileSync(join(import.meta.dir, "../../app/javascript/phlex/reactive/early.min.js"))
-  expect(gzipSync(built, { level: 9 }).length).toBeLessThanOrEqual(2075)
+  expect(gzipSync(built, { level: 9 }).length).toBeLessThanOrEqual(2083)
 })
 
 // --- reactive_controller.js: connect() marks, announces and drains ------------
@@ -1045,6 +1045,52 @@ test("an except_submitter selector that does not parse is a skip before connect 
   expect(event.defaultPrevented).toBe(false)
   expect(unnamed.defaultPrevented).toBe(false)
   expect(state().queue).toHaveLength(0)
+})
+
+test("a hand-written except_submitter of \"\" is a key like any other before connect (as runOps reads it)", async () => {
+  const record = JSON.stringify({ on: "submit", except_submitter: "", ops: [] })
+  const root = await mount(`
+    <div id="f" data-controller="reactive">
+      <form data-action="submit->reactive#runOps" data-reactive-ops-param='${record}'><button id="go">Go</button></form>
+    </div>`)
+
+  const event = submitBy(root.querySelector("form"), root.querySelector("#go"))
+
+  // "" does not parse: a miss, as runOps skips it.
+  expect(event.defaultPrevented).toBe(false)
+  expect(state().queue).toHaveLength(0)
+})
+
+test("a document-targeted event without a submitter still parses its except_submitter before connect", async () => {
+  const record = JSON.stringify({ on: "app:sent", window: true, except_submitter: "[[nope", ops: [] })
+  await mount(`<div id="w" data-controller="reactive"><span data-action="app:sent@window->reactive#runOps" data-reactive-ops-param='${record}'></span></div>`)
+  document.dispatchEvent(new window.CustomEvent("app:sent", { bubbles: true, cancelable: true }))
+
+  expect(state().queue).toHaveLength(0)
+})
+
+// The replay carries the submit's submitter and detail, so a record skipped
+// for its submitter stays skipped when a sibling record queued the submit.
+test("a submit queued for a sibling record replays without running the except_submitter record", async () => {
+  const records = [
+    JSON.stringify({ on: "submit", prevent: false, except_submitter: "[formaction]", ops: [["hide", { to: "#cleared" }]] }),
+    JSON.stringify({ on: "submit", prevent: false, ops: [["hide", { to: "#always" }]] }),
+  ].join(" ")
+  const root = await mount(`
+    <div id="f" data-controller="reactive">
+      <p id="cleared">c</p><p id="always">a</p>
+      <form data-action="submit->reactive#runOps" data-reactive-ops-param='${records}'>
+        <button id="preview" formaction="/items/preview">Preview</button>
+      </form>
+    </div>`)
+  globalThis.Event = window.Event
+  submitBy(root.querySelector("form"), root.querySelector("#preview"))
+  expect(state().queue).toHaveLength(1)
+
+  realConnect(root)
+
+  expect(root.querySelector("#always").hidden).toBe(true)
+  expect(root.querySelector("#cleared").hidden).toBe(false)
 })
 
 test("a :once trigger fired three times replays once, leaving the markup alone", async () => {

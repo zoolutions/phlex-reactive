@@ -146,7 +146,7 @@ const outside = (el, target, within) => {
 const excluded = (event, selector) => {
   const submitter = event.detail?.formSubmission?.submitter ?? event.submitter
   try {
-    return !!(submitter ?? event.target)?.matches?.(selector) && !!submitter
+    return (submitter ?? (event.target.matches ? event.target : document.documentElement)).matches(selector) && !!submitter
   } catch {
     return true
   }
@@ -163,7 +163,7 @@ function hits(el, d, event) {
       ? mine.filter(
           (r) =>
             !(r.within != null && outside(el, event.target, r.within)) &&
-            !(r.except_submitter && excluded(event, r.except_submitter)) &&
+            !(r.except_submitter != null && excluded(event, r.except_submitter)) &&
             keyMatches(/^key(down|up|press)\./.test(r.on) && r.on.split(".")[1], event) &&
             !/ /.test(r.shortcut?.keys ?? r.shortcut),
         )

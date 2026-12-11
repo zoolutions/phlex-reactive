@@ -764,6 +764,18 @@ test("an except_submitter selector that does not parse skips the record even wit
   expect(warns.some((w) => w.includes("[[nope"))).toBe(true)
 })
 
+test("a bad except_submitter selector skips a submitter-less event on the document too (the document element parses it)", () => {
+  const root = makeRoot({}, { "data-reactive-verbose": "true" })
+  const controller = buildController(root)
+  globalThis.document.documentElement = { matches: submitter().matches }
+  const ops = { on: "app:sent", except_submitter: "[[nope", ops: [["toggle", { to: "@root" }]] }
+  const event = makeEvent({ type: "app:sent", ops, currentTarget: root, target: {} }) // a target with no matches(), like the document
+
+  const warns = captureWarns(() => controller.runOps(event))
+  expect(root.hidden).toBe(false)
+  expect(warns.some((w) => w.includes("[[nope"))).toBe(true)
+})
+
 test("a record without except_submitter runs whatever the submitter is (today's behaviour)", () => {
   const root = makeRoot()
   const controller = buildController(root)
