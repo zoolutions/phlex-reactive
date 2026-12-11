@@ -853,11 +853,11 @@ test("listens for trigger types of roots added after start (MutationObserver)", 
 // prevent: false trigger keeps its native default before connect (issue #433);
 // 1,875 B since a within: miss is neither queued nor prevented (issue #442);
 // 2,001 B since a delete/backspace filter on a bare descriptor is matched and a
-// key sequence is not queued (issue #491); 2,084 B since a submit by an
+// key sequence is not queued (issue #491); 2,087 B since a submit by an
 // except_submitter: button is neither queued nor prevented (issue #504).
-test("early.min.js gzips to at most 2,084 bytes", () => {
+test("early.min.js gzips to at most 2,087 bytes", () => {
   const built = readFileSync(join(import.meta.dir, "../../app/javascript/phlex/reactive/early.min.js"))
-  expect(gzipSync(built, { level: 9 }).length).toBeLessThanOrEqual(2084)
+  expect(gzipSync(built, { level: 9 }).length).toBeLessThanOrEqual(2087)
 })
 
 // --- reactive_controller.js: connect() marks, announces and drains ------------
@@ -1074,6 +1074,17 @@ test("a custom event whose submitter is no element is queued before connect, as 
   const root = await mount(`<div id="w" data-controller="reactive"><span id="s" data-action="app:sent->reactive#runOps" data-reactive-ops-param='${record}'></span></div>`)
   root.querySelector("#s").dispatchEvent(
     new window.CustomEvent("app:sent", { bubbles: true, cancelable: true, detail: { formSubmission: { submitter: "apply" } } }),
+  )
+
+  expect(state().queue).toHaveLength(1)
+})
+
+test("a submitter whose matches() answers a truthy non-true value is queued before connect, as runOps runs it", async () => {
+  const record = JSON.stringify({ on: "app:sent", except_submitter: "[formaction]", ops: [] })
+  const root = await mount(`<div id="w" data-controller="reactive"><span id="s" data-action="app:sent->reactive#runOps" data-reactive-ops-param='${record}'></span></div>`)
+  const submitter = { matches: () => 1 }
+  root.querySelector("#s").dispatchEvent(
+    new window.CustomEvent("app:sent", { bubbles: true, cancelable: true, detail: { formSubmission: { submitter } } }),
   )
 
   expect(state().queue).toHaveLength(1)

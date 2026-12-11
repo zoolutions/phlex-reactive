@@ -71,8 +71,9 @@ const FEATURES = ENTRIES.filter((name) => name.startsWith("features/"))
 // button, or one whose selector does not parse, is neither queued nor prevented) adds 59 B: 2,060 B;
 // its review fix (the selector is parsed without a submitter too) 15 B: 2,075 B; its validation
 // fixes (the document element parses it for a document-targeted event; a key, not truthiness) 8 B: 2,083 B;
-// the second pass (a submitter that is no element is never excluded, as in runOps) 1 B: 2,084 B.
-const EARLY_GZIP_BUDGET = 2084
+// the second pass (a submitter that is no element is never excluded, as in runOps) 1 B: 2,084 B;
+// its review fix (matches() must answer true, as in runOps) 3 B: 2,087 B.
+const EARLY_GZIP_BUDGET = 2087
 // How far a ceiling may sit above the real size: the rounding it is set with.
 const SLACK = 250
 

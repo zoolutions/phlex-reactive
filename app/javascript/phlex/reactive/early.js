@@ -146,7 +146,7 @@ const outside = (el, target, within) => {
 const excluded = (event, selector) => {
   const submitter = event.detail?.formSubmission?.submitter ?? event.submitter
   try {
-    return !!(submitter ?? (event.target.matches ? event.target : document.documentElement)).matches?.(selector) && !!submitter
+    return (submitter ?? (event.target.matches ? event.target : document.documentElement)).matches?.(selector) === true && !!submitter
   } catch {
     return true
   }
