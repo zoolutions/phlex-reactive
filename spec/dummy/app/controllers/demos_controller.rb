@@ -663,6 +663,11 @@ class DemosController < ActionController::Base
     render turbo_stream: turbo_stream.update("flash", html: message), status: failed ? 422 : 200
   end
 
+  # Issue #504: the Preview button's formaction — a 200 that is not the form's own submit.
+  def bulk_outcome_preview
+    render turbo_stream: turbo_stream.update("flash", html: "Previewed #{Array(params[:ids]).join(",")}")
+  end
+
   # Issue #343: a nested-root list whose boxes drive a bulk bar outside it.
   def group_targets
     render_component GroupTargetsPageComponent.new

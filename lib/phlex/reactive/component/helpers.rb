@@ -539,6 +539,19 @@ module Phlex
         # no-op (no confirm, no preventDefault). Not Turbo-specific: any
         # CustomEvent whose detail carries a flag works.
         #
+        # Issue #504: `except_submitter:` skips the binding for one submitter —
+        # a CSS selector the submitting button must not match. A second submit
+        # button with its own formaction posts the same form elsewhere and
+        # fires the same successful turbo:submit-end; it keeps the selection:
+        #   form(**on_client("turbo:submit-end", js.check_group("ids[]", false),
+        #                    detail: { success: true }, except_submitter: "[formaction]"))
+        # The submitter is event.detail.formSubmission.submitter (Turbo's
+        # turbo:submit-start/-end) or event.submitter (a native submit). No
+        # submitter (requestSubmit() without one) never matches, so the ops
+        # run. A skip is a complete no-op, like a detail: miss. once: raises,
+        # and so does any event but submit or a namespaced custom event (a
+        # click or keydown carries no submitter).
+        #
         # Issue #393: `debounce:` (trailing edge) and `throttle:` (leading edge)
         # wait the way on()'s do — non-negative Integer milliseconds, never both,
         # on the same client timers (a blur flushes a pending debounce). once:
@@ -579,7 +592,7 @@ module Phlex
         # accepted — a dead trigger should fail at render, not no-op in the
         # browser.
         def on_client(event, ops, window: false, once: false, outside: false, confirm: nil, detail: nil,
-                      shortcut: nil, debounce: nil, throttle: nil, prevent: true, within: nil)
+                      shortcut: nil, debounce: nil, throttle: nil, prevent: true, within: nil, except_submitter: nil)
           unless ops.is_a?(Phlex::Reactive::JS)
             raise ArgumentError,
               "on_client expects a Phlex::Reactive::JS chain (e.g. js.toggle(\"#menu\")), " \
@@ -612,9 +625,10 @@ module Phlex
           keeps_default!("on_client(#{event.inspect})", prevent, shortcut) unless prevent == true
           window_bound = window || outside || !shortcut.nil?
           client_within!(event, within, window:, outside:, shortcut:, once:) unless within.nil?
+          client_except_submitter!(event, except_submitter, once:) unless except_submitter.nil?
           keep_default = !prevent && !window_bound
           record = client_binding_record(event, ops, window_bound:, outside:, once:, confirm:, detail:, keep_default:,
-            within:)
+            within:, except_submitter:)
           client_binding_wait!(record, event, debounce, throttle) unless debounce.nil? && throttle.nil?
           # The record's `on` stays the bare keydown: the client reads a key
           # filter from `on`, and `mod` is not a key.
@@ -1799,7 +1813,7 @@ module Phlex
         # client prompts BEFORE applying the ops. Issue #179: a Hash confirm: is
         # CONDITIONAL, compiled by the shared compile_conditional_confirm.
         def client_binding_record(event, ops, window_bound:, outside:, once:, confirm:, detail:, keep_default:,
-                                  within: nil)
+                                  within: nil, except_submitter: nil)
           record = { "on" => event }
           # Issue #433: RIGHT AFTER "on" — phlex/reactive/early reads the pair
           # `"on":"<event>","prevent":false` off the raw attribute before connect.
@@ -1810,6 +1824,8 @@ module Phlex
           # this binding's :once listener — the client skips a spent once record.
           record["once"] = true if once
           record["detail"] = client_binding_detail(detail, once:) unless detail.nil?
+          # Issue #504: written only when given, like within:.
+          record["except_submitter"] = except_submitter unless except_submitter.nil?
           # Issue #442: written only when given, so a record without it is
           # byte-identical to before.
           record["within"] = within unless within.nil?
@@ -1859,6 +1875,31 @@ module Phlex
           raise ArgumentError,
             "#{label} within: cannot combine with once: — Stimulus removes a :once listener on its " \
             "first event, so a first event outside every match would leave the binding dead"
+        end
+
+        # Issue #504: validate on_client's except_submitter: — a non-empty CSS
+        # selector, on a binding whose event can carry a submitter (a native
+        # submit, or a namespaced custom event such as turbo:submit-end) and
+        # that can survive a skip. Any other DOM event (click, keydown — a
+        # shortcut: included) has no submitter, so the option would be
+        # silently ignored.
+        def client_except_submitter!(event, except_submitter, once:)
+          label = "on_client(#{event.inspect})"
+          unless except_submitter.is_a?(String) && !except_submitter.strip.empty?
+            raise ArgumentError,
+              "#{label} except_submitter: takes a non-empty CSS selector String naming the submit buttons " \
+              "to skip (e.g. except_submitter: \"[formaction]\"), got #{except_submitter.inspect}"
+          end
+          unless event == "submit" || event.include?(":")
+            raise ArgumentError,
+              "#{label} except_submitter: reads the submit button of a submit event — #{event} has no " \
+              "submitter; bind submit, turbo:submit-start or turbo:submit-end"
+          end
+          return unless once
+
+          raise ArgumentError,
+            "#{label} except_submitter: cannot combine with once: — Stimulus removes a :once listener on its " \
+            "first event, so a first skipped submit would leave the binding dead"
         end
 
         # Issue #442: the common events that do not bubble — a within: binding

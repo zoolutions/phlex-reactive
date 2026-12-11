@@ -637,3 +637,150 @@ test("a record without detail runs whatever the event's detail is (today's behav
   controller.runOps(detailEvent(ops, { success: false }, root))
   expect(root.hidden).toBe(true)
 })
+
+// --- except_submitter per record (issue #504) ------------------------------------
+// A record's `except_submitter` is a CSS selector the event's submitter must not
+// match: Turbo's turbo:submit-start/-end carry it at
+// event.detail.formSubmission.submitter, a native submit at event.submitter. No
+// submitter never matches. A skip is a complete no-op, like a detail miss.
+
+// A stand-in submit button: `matches` answers for the attributes it carries.
+function submitter(attrs = {}) {
+  return {
+    matches: (selector) => {
+      const name = /^\[([\w-]+)\]$/.exec(selector)?.[1]
+      if (!name) throw new SyntaxError(`'${selector}' is not a valid selector`)
+      return name in attrs
+    },
+  }
+}
+
+function turboEndEvent(ops, root, button, success = true) {
+  const event = makeEvent({ type: "turbo:submit-end", ops, currentTarget: root })
+  event.detail = { success, formSubmission: { submitter: button } }
+  return event
+}
+
+const clearOnSuccess = { on: "turbo:submit-end", detail: { success: true }, except_submitter: "[formaction]",
+  ops: [["toggle", { to: "@root" }]] }
+
+test("an except_submitter record skips a turbo:submit-end whose submitter matches the selector", () => {
+  const root = makeRoot()
+  const controller = buildController(root)
+
+  controller.runOps(turboEndEvent(clearOnSuccess, root, submitter({ formaction: "/items/preview" })))
+  expect(root.hidden).toBe(false)
+})
+
+test("an except_submitter record runs for a plain submit button and for a submit without a submitter", () => {
+  const root = makeRoot()
+  const controller = buildController(root)
+
+  controller.runOps(turboEndEvent(clearOnSuccess, root, submitter({ name: "op" })))
+  expect(root.hidden).toBe(true)
+
+  controller.runOps(turboEndEvent(clearOnSuccess, root, null)) // requestSubmit() without one
+  expect(root.hidden).toBe(false)
+
+  const bare = makeEvent({ type: "turbo:submit-end", ops: clearOnSuccess, currentTarget: root })
+  bare.detail = { success: true } // no formSubmission at all
+  controller.runOps(bare)
+  expect(root.hidden).toBe(true)
+})
+
+test("a native submit event honours except_submitter through event.submitter", () => {
+  const root = makeRoot()
+  const controller = buildController(root)
+  const ops = { on: "submit", prevent: false, except_submitter: "[formaction]", ops: [["toggle", { to: "@root" }]] }
+  const submit = (button) => {
+    const event = makeEvent({ type: "submit", ops, currentTarget: root })
+    event.submitter = button
+    return event
+  }
+
+  controller.runOps(submit(submitter({ formaction: "/elsewhere" })))
+  expect(root.hidden).toBe(false)
+
+  controller.runOps(submit(submitter()))
+  expect(root.hidden).toBe(true)
+
+  controller.runOps(submit(null))
+  expect(root.hidden).toBe(false)
+})
+
+test("an except_submitter skip is a complete no-op: no preventDefault, no confirm, no once spent, no warning", async () => {
+  const root = makeRoot({}, { "data-reactive-verbose": "true" })
+  const controller = buildController(root)
+  controller.element.setAttribute = () => {}
+  const asked = []
+  setConfirmResolver((message) => {
+    asked.push(message)
+    return true
+  })
+  const ops = { on: "submit", once: true, except_submitter: "[formaction]", confirm: "Go?", ops: [["hide", { to: "@root" }]] }
+  const submit = (button) => {
+    const event = makeEvent({ type: "submit", ops, currentTarget: root })
+    event.submitter = button
+    return event
+  }
+
+  const skipped = submit(submitter({ formaction: "/elsewhere" }))
+  const warns = captureWarns(() => controller.runOps(skipped))
+  await new Promise((r) => setTimeout(r, 0))
+  expect(skipped.defaultPrevented).toBe(false)
+  expect(asked).toEqual([])
+  expect(warns).toEqual([])
+  expect(root.hidden).toBe(false)
+
+  controller.runOps(submit(submitter())) // the once record is still armed
+  await new Promise((r) => setTimeout(r, 0))
+  expect(asked).toEqual(["Go?"])
+  expect(root.hidden).toBe(true)
+})
+
+test("an except_submitter selector that does not parse skips the record, warned under verbose; siblings still run", () => {
+  const kept = makeEl()
+  const root = makeRoot({ "#kept": [kept] }, { "data-reactive-verbose": "true" })
+  const controller = buildController(root)
+  const ops = wire({ on: "turbo:submit-end", except_submitter: "[[nope", ops: [["toggle", { to: "@root" }]] },
+    { on: "turbo:submit-end", ops: [["hide", { to: "#kept" }]] })
+
+  const warns = captureWarns(() => controller.runOps(turboEndEvent(ops, root, submitter())))
+  expect(root.hidden).toBe(false)
+  expect(kept.hidden).toBe(true)
+  expect(warns.some((w) => w.includes("except_submitter") && w.includes("[[nope"))).toBe(true)
+})
+
+test("an except_submitter selector that does not parse skips the record even without a submitter", () => {
+  const form = { matches: submitter().matches } // parses the selector like any element
+  const root = makeRoot({}, { "data-reactive-verbose": "true" })
+  const controller = buildController(root)
+  const ops = { on: "turbo:submit-end", except_submitter: "[[nope", ops: [["toggle", { to: "@root" }]] }
+  const event = makeEvent({ type: "turbo:submit-end", ops, currentTarget: root, target: form })
+  event.detail = { success: true, formSubmission: { submitter: null } }
+
+  const warns = captureWarns(() => controller.runOps(event))
+  expect(root.hidden).toBe(false)
+  expect(warns.some((w) => w.includes("[[nope"))).toBe(true)
+})
+
+test("a bad except_submitter selector skips a submitter-less event on the document too (the document element parses it)", () => {
+  const root = makeRoot({}, { "data-reactive-verbose": "true" })
+  const controller = buildController(root)
+  globalThis.document.documentElement = { matches: submitter().matches }
+  const ops = { on: "app:sent", except_submitter: "[[nope", ops: [["toggle", { to: "@root" }]] }
+  const event = makeEvent({ type: "app:sent", ops, currentTarget: root, target: {} }) // a target with no matches(), like the document
+
+  const warns = captureWarns(() => controller.runOps(event))
+  expect(root.hidden).toBe(false)
+  expect(warns.some((w) => w.includes("[[nope"))).toBe(true)
+})
+
+test("a record without except_submitter runs whatever the submitter is (today's behaviour)", () => {
+  const root = makeRoot()
+  const controller = buildController(root)
+  const ops = { on: "turbo:submit-end", detail: { success: true }, ops: [["toggle", { to: "@root" }]] }
+
+  controller.runOps(turboEndEvent(ops, root, submitter({ formaction: "/items/preview" })))
+  expect(root.hidden).toBe(true)
+})

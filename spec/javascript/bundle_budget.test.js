@@ -67,8 +67,13 @@ const FEATURES = ENTRIES.filter((name) => name.startsWith("features/"))
 // is queued and prevented, so typing in the field is left alone) adds 56 B: 1,931 B; its validation
 // fixes (a dotted custom event is not a key filter; a key sequence and a missed window
 // delete/backspace record are not queued) 66 B: 1,997 B; the second pass (only keydown, keyup
-// and keypress take a key filter) 4 B: 2,001 B.
-const EARLY_GZIP_BUDGET = 2001
+// and keypress take a key filter) 4 B: 2,001 B. Issue #504 (a submit by an except_submitter:
+// button, or one whose selector does not parse, is neither queued nor prevented) adds 59 B: 2,060 B;
+// its review fix (the selector is parsed without a submitter too) 15 B: 2,075 B; its validation
+// fixes (the document element parses it for a document-targeted event; a key, not truthiness) 8 B: 2,083 B;
+// the second pass (a submitter that is no element is never excluded, as in runOps) 1 B: 2,084 B;
+// its review fix (matches() must answer true, as in runOps) 3 B: 2,087 B.
+const EARLY_GZIP_BUDGET = 2087
 // How far a ceiling may sit above the real size: the rounding it is set with.
 const SLACK = 250
 
@@ -275,7 +280,10 @@ const SLACK = 250
 // Issue #501 (the listnav_reset op, the show-pass and cross-root re-sync, the list scroll) adds
 // 261 B: 46,208 B; its validation fixes (the scroll stops at the input, a static field) save 1 B: 46,207 B;
 // its review fix (a re-render is not a move: last.isConnected) 4 B: 46,211 B.
-const BUNDLE_GZIP_CEILING = 46_211
+// Issue #504 (on_client except_submitter: skips a submit by a matching button) adds 68 B: 46,279 B;
+// its review fix (the selector is parsed without a submitter too) 9 B: 46,288 B; its validation fix
+// (the document element parses it for a document-targeted event) 12 B: 46,300 B.
+const BUNDLE_GZIP_CEILING = 46_300
 const TARGET_BUNDLE_GZIP = 22_700
 // The split core (the runtime + the import table). The monolith was 22,272 B;
 // phase 1 (the loader) brought it to 22,787 B, phase 2 (persist + editors
@@ -381,7 +389,9 @@ const TARGET_BUNDLE_GZIP = 22_700
 // On top of #491 (21,835 B), #492 adds 428 B: 22,263 B; its review fixes 1 B: 22,264 B.
 // Issue #501 (the listnav_reset op, its reset and the list scroll) adds 215 B: 22,479 B; its
 // validation fixes save 1 B: 22,478 B.
-const CORE_GZIP_CEILING = 22_478
+// Issue #504 (on_client except_submitter:) adds 80 B: 22,558 B; its review fix 4 B: 22,562 B; its
+// validation fix 15 B: 22,577 B.
+const CORE_GZIP_CEILING = 22_577
 const FEATURE_GZIP_CEILINGS = {
   // Issue #319 (bulk selection) took it from 5,360 B to 5,967 B; its review
   // fixes to 6,015 B. Issue #310 (listeners and seeds as closures, no
@@ -577,7 +587,9 @@ const FEATURE_GZIP_CEILINGS = {
 // (+1 B core, +43 B bindings) 55,674 B.
 // Issue #501 (listnav_reset, the show-pass re-sync; +215 B core, +45 B bindings) 55,934 B; its
 // validation fixes (-1 B core) 55,933 B.
-const SPLIT_TOTAL_GZIP_CEILING = 55_933
+// Issue #504 (on_client except_submitter:, +80 B core) 56,013 B; its review fix (+4 B core) 56,017 B;
+// its validation fix (+15 B core) 56,032 B.
+const SPLIT_TOTAL_GZIP_CEILING = 56_032
 // The maintainer's target for the core. Asserted as the ratchet when met.
 const TARGET_CORE_GZIP = 10 * 1024
 

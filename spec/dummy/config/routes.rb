@@ -135,6 +135,8 @@ Rails.application.routes.draw do
   # Issue #478: the page renders, then a broadcast goes out before its source connects.
   get "subscribe/:todo_id/catch_up" => "demos#subscribe_catch_up"
   post "bulk_outcome" => "demos#bulk_outcome_submit"
+  # Issue #504: a second submitter's endpoint for the same form (200, flash only).
+  post "bulk_outcome/preview" => "demos#bulk_outcome_preview"
   # Issue #241: reactive_persist over rich editors (real Trix + Lexxy + a bare
   # contenteditable); ?late=1 defers the editor definitions past connect.
   get "persist_editors" => "demos#persist_editors"

@@ -1764,6 +1764,70 @@ RSpec.describe Phlex::Reactive::Component do
         .to raise_error(ArgumentError, /once:/)
     end
 
+    # Issue #504: except_submitter: skips the binding for one submitter.
+    it "records except_submitter: right after detail:" do
+      attrs = instance.send(:on_client, "turbo:submit-end", ops, detail: { success: true },
+        except_submitter: "[formaction]")
+
+      expect(attrs[:data][:reactive_ops_param]).to eq(
+        '{"on":"turbo:submit-end","detail":{"success":true},"except_submitter":"[formaction]",' \
+        '"ops":[["toggle",{"to":"#menu"}]]}'
+      )
+    end
+
+    it "keeps a selector with spaces, quotes and brackets intact and space-free in the record" do
+      selector = %(button[data-kind="a b"], [formaction])
+      attrs = instance.send(:on_client, :submit, ops, except_submitter: selector)
+
+      expect(attrs[:data][:reactive_ops_param]).not_to include(" ")
+      expect(binding_record(attrs)["except_submitter"]).to eq(selector)
+    end
+
+    it "leaves except_submitter out of the record when it is not given (existing markup unchanged)" do
+      expect(binding_record(instance.send(:on_client, "turbo:submit-end", ops))).not_to have_key("except_submitter")
+    end
+
+    it "allows except_submitter: on a window-bound binding (a submit bubbles to the window)" do
+      record = binding_record(instance.send(:on_client, "turbo:submit-end", ops, window: true,
+        except_submitter: "[formaction]"))
+
+      expect(record).to include("window" => true, "except_submitter" => "[formaction]")
+    end
+
+    { "an empty String" => "", "a blank String" => "  ", "a Symbol" => :formaction, "true" => true,
+      "an Array" => ["[formaction]"] }.each do |label, value|
+      it "raises at render for #{label} as except_submitter:" do
+        expect { instance.send(:on_client, "turbo:submit-end", ops, except_submitter: value) }
+          .to raise_error(ArgumentError, /except_submitter: takes a non-empty CSS selector String/)
+      end
+    end
+
+    it "raises for except_submitter: with once: (the :once listener is gone after a first skipped event)" do
+      expect { instance.send(:on_client, "turbo:submit-end", ops, except_submitter: "[formaction]", once: true) }
+        .to raise_error(ArgumentError, /except_submitter: cannot combine with once:/)
+    end
+
+    it "accepts except_submitter: on submit and on a namespaced custom event (turbo:submit-start/-end)" do
+      %w[submit turbo:submit-start turbo:submit-end app:sent].each do
+        expect(binding_record(instance.send(:on_client, it, ops, except_submitter: "[formaction]")))
+          .to include("except_submitter" => "[formaction]")
+      end
+    end
+
+    # A plain DOM event other than submit carries no submitter: the option
+    # would be silently ignored, so it fails at render.
+    %i[click change input keydown formdata].each do |event|
+      it "raises for except_submitter: on #{event} (it carries no submitter)" do
+        expect { instance.send(:on_client, event, ops, except_submitter: "[formaction]") }
+          .to raise_error(ArgumentError, /except_submitter: .*no submitter/)
+      end
+    end
+
+    it "raises for except_submitter: with shortcut: (a key event carries no submitter)" do
+      expect { instance.send(:on_client, :keydown, ops, shortcut: "mod+k", except_submitter: "[formaction]") }
+        .to raise_error(ArgumentError, /except_submitter: .*no submitter/)
+    end
+
     it "raises the shared guided error for a confirm: that is neither String nor Hash" do
       expect { instance.send(:on_client, :click, ops, confirm: true) }
         .to raise_error(ArgumentError, /confirm: takes a String/)

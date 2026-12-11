@@ -2435,6 +2435,12 @@ function detailMatches(record, event) {
   return Object.keys(expected).every((key) => detail[key] === expected[key])
 }
 
+// Issue #504: the button that submitted the event's form — Turbo's
+// turbo:submit-start/-end carry it at detail.formSubmission.submitter, a native
+// submit at event.submitter. null when there is none (requestSubmit() without
+// one, or an event that is no submit).
+const submitterOf = (event) => event.detail?.formSubmission?.submitter ?? event.submitter ?? null
+
 // A `once: true` record (PR #272) is spent after its first run. Stimulus
 // removes only that binding's own listener; a regular same-event sibling on
 // the element keeps calling runOps with BOTH records, so the spent one is
@@ -4197,6 +4203,8 @@ export default class extends Controller {
       // A detail miss (issue #346) is a complete no-op — checked before the
       // once record is spent, preventDefault and the confirm gate.
       if (!detailMatches(record, event)) continue
+      // So is a submit by an except_submitter: button (issue #504).
+      if (record.except_submitter != null && this.#submitterExcluded(record.except_submitter, event)) continue
       // So is a within: miss (issue #442); a hit's row is the ops' @trigger.
       const row = record.within == null ? trigger : this.#delegatedTrigger(record.within, event)
       if (record.within != null && !row) continue
@@ -4215,6 +4223,24 @@ export default class extends Controller {
         records.indexOf(record),
         trigger,
       )
+    }
+  }
+
+  // Issue #504: true when the event's submitter matches the record's
+  // except_submitter selector. No submitter never matches, so the ops run. A
+  // selector that does not parse (Ruby cannot check CSS) skips the record
+  // whether or not there is a submitter — the event's target (or, for an
+  // event on the document or window, the document element) parses it then —
+  // as a within: one does, warned under verbose_errors.
+  #submitterExcluded(selector, event) {
+    const submitter = submitterOf(event)
+    try {
+      const probe = submitter ?? (event.target?.matches ? event.target : globalThis.document?.documentElement)
+      const hit = probe?.matches?.(selector) === true
+      return submitter != null && hit
+    } catch {
+      if (this.#verboseEnabled()) console.warn(`[phlex-reactive] on_client except_submitter: ${JSON.stringify(selector)} is not a selector — nothing ran`)
+      return true
     }
   }
 

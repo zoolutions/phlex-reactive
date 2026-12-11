@@ -132,10 +132,21 @@ function enqueue(event, el, descs, win, prevent) {
 // is for runOps. (A row of a nested root is still a hit; the replay's
 // ownership check makes it a miss.) It misses too when its delete/backspace
 // filter does not match the key — typing in the field is left alone — and
-// when it is a key sequence (issue #491), which is never replayed.
+// when it is a key sequence (issue #491), which is never replayed. And it
+// misses (issue #504) when its except_submitter matches the submit's button,
+// or does not parse (with a submitter or without) — a submit by that button
+// still posts before connect.
 const outside = (el, target, within) => {
   try {
     return !el.contains(target.closest(within)?.parentElement ?? null)
+  } catch {
+    return true
+  }
+}
+const excluded = (event, selector) => {
+  const submitter = event.detail?.formSubmission?.submitter ?? event.submitter
+  try {
+    return (submitter ?? (event.target.matches ? event.target : document.documentElement)).matches?.(selector) === true && !!submitter
   } catch {
     return true
   }
@@ -152,6 +163,7 @@ function hits(el, d, event) {
       ? mine.filter(
           (r) =>
             !(r.within != null && outside(el, event.target, r.within)) &&
+            !(r.except_submitter != null && excluded(event, r.except_submitter)) &&
             keyMatches(/^key(down|up|press)\./.test(r.on) && r.on.split(".")[1], event) &&
             !/ /.test(r.shortcut?.keys ?? r.shortcut),
         )
