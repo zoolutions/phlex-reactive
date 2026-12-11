@@ -6,6 +6,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-11
+
+The 1.0 release: 1.0.0.rc1 plus `on_client(..., except_submitter:)`.
+
 ### Added
 
 - **`on_client(..., except_submitter: "<selector>")` (#504).** Skips the
@@ -4937,7 +4941,8 @@ room for dogfood fixes.
   scaffolds a reactive component (and an RSpec spec when the app uses RSpec),
   state-backed by default or record-backed with `--record`.
 
-[Unreleased]: https://github.com/mhenrixon/phlex-reactive/compare/v1.0.0.rc1...HEAD
+[Unreleased]: https://github.com/mhenrixon/phlex-reactive/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/mhenrixon/phlex-reactive/compare/v1.0.0.rc1...v1.0.0
 [1.0.0.rc1]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.5...v1.0.0.rc1
 [0.19.5]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.4...v0.19.5
 [0.19.4]: https://github.com/mhenrixon/phlex-reactive/compare/v0.19.3...v0.19.4
