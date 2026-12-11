@@ -546,7 +546,7 @@ module Views
               An element-bound trigger (`on` or `on_client`) calls `preventDefault()`
               before its ops or action run, so a bare button inside a `<form>` cannot
               submit it. (Once the controller is connected, a binding whose key
-              filter, `detail:` or spent `once:` skips the event leaves it alone;
+              filter, `detail:`, `except_submitter:` or spent `once:` skips the event leaves it alone;
               before that, `phlex/reactive/early` prevents every firing that matches a
               descriptor.) Some listeners only observe an event and need the browser to
               carry on: a drop zone built from a native `<input type="file">` stretched
@@ -697,8 +697,8 @@ module Views
               `on(...)`: the menu above closes on any outside click, and the
               window-bound trigger never `preventDefault`s (an element-bound one does,
               unless it says `prevent: false`). Reach for `on_client` when
-              the interaction is presentational; reach for a signed `action` (a token
-              + POST) only when the server must **decide** or **persist** something.
+              the interaction is presentational; reach for a signed `action` (a token and
+              a POST) only when the server must **decide** or **persist** something.
               See the [client-only ops example](/docs/example-client-ops) for the live
               version.
 
@@ -739,6 +739,22 @@ module Views
               element takes one `on(...)`: two raise `ArgumentError`, since the element
               carries a single action param. Use `reactive_mix` wherever two binding
               hashes meet on one element, or a click binding meets another `type`.
+
+              **Gate on the event (#346, #504).** `detail: { success: true }` runs the
+              ops only when `event.detail.success` is strictly `true`, so a bulk form
+              clears its selection after a successful submit and keeps it after a
+              failed one. `except_submitter:` takes a CSS selector and skips a submit
+              whose button matches it, so a second button with its own `formaction`
+              (a preview of the same fields) keeps the selection too:
+
+              ```ruby
+              form(**on_client("turbo:submit-end", js.check_group("ids[]", false),
+                               detail: { success: true }, except_submitter: "[formaction]"))
+              ```
+
+              The submitter is Turbo's `event.detail.formSubmission.submitter` or a
+              native submit's `event.submitter`; a submit without one never matches.
+              Either miss is a complete no-op: no `confirm:`, no `preventDefault`.
 
               And `paste_into` (#228): `on_client(:click,
               js.paste_into("[name=code]"))` reads the clipboard into a field on the

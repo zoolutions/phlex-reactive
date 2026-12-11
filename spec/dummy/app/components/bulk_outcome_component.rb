@@ -4,6 +4,8 @@
 # rows stay), so the selection is cleared client-side — on a SUCCESSFUL submit
 # only. on_client("turbo:submit-end", …, detail: { success: true }) skips a
 # failed (422) submit, which keeps the ticked boxes for the retry.
+# Issue #504: the Preview button posts the same fields to its own formaction
+# and answers 200; except_submitter: "[formaction]" keeps the selection for it.
 class BulkOutcomeComponent < ApplicationComponent
   include Phlex::Reactive::ClientBindings
 
@@ -14,7 +16,8 @@ class BulkOutcomeComponent < ApplicationComponent
   def view_template
     div(id: "bulk-outcome", **reactive_root) do
       form(id: "bulk-outcome-form", action: "/bulk_outcome", method: "post",
-        **on_client("turbo:submit-end", js.check_group("ids[]", false), detail: { success: true })) do
+        **on_client("turbo:submit-end", js.check_group("ids[]", false), detail: { success: true },
+          except_submitter: "[formaction]")) do
         label do
           input(type: "checkbox", **reactive_select_all("ids[]", data: { testid: "all" }))
           plain " Select all"
@@ -31,6 +34,7 @@ class BulkOutcomeComponent < ApplicationComponent
         end
         button(name: "op", value: "publish", data: { testid: "publish" }) { "Publish" }
         button(name: "op", value: "fail", data: { testid: "fail" }) { "Publish (fails)" }
+        button(formaction: "/bulk_outcome/preview", formmethod: "post", data: { testid: "preview" }) { "Preview" }
       end
     end
   end

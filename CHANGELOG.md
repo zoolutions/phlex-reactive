@@ -6,6 +6,21 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **`on_client(..., except_submitter: "<selector>")` (#504).** Skips the
+  binding for a submit whose button matches the selector: Turbo's
+  `event.detail.formSubmission.submitter` on `turbo:submit-start`/`-end`, a
+  native submit's `event.submitter`. A form bound with
+  `detail: { success: true }, except_submitter: "[formaction]"` clears its
+  selection after its own submit and keeps it after a second button posts the
+  same fields to its own `formaction`. A submit without a submitter never
+  matches, so the ops run; a skip is a complete no-op, before connect too
+  (`phlex/reactive/early` neither prevents nor queues it). A selector that does
+  not parse skips the binding (warned under `verbose_errors`). An empty or
+  non-String value, `once:` and `shortcut:` raise at render. Records without
+  the key are unchanged.
+
 ## [1.0.0.rc1] - 2026-12-03
 
 The first release candidate for 1.0. The code is the same as 0.19.5. It

@@ -1804,6 +1804,30 @@ filters the same way. `detail:` does not combine with `once:` (raises): Stimulus
 removes a `:once` listener on its first event, so a first non-matching event
 would leave the binding dead.
 
+**Skip one submitter with `except_submitter:` (#504).** A second submit button
+with its own `formaction` posts the same form's fields elsewhere (a preview)
+and fires the same successful `turbo:submit-end`. `except_submitter:` takes a
+CSS selector; the binding is skipped (a complete no-op, like a `detail:` miss)
+when the submit's button matches it:
+
+```ruby
+form(action: "/posts/bulk", method: "post",
+     **on_client("turbo:submit-end", js.check_group("ids[]", false),
+                 detail: { success: true }, except_submitter: "[formaction]")) do
+  # …the boxes…
+  button { "Publish" }                                          # clears the selection
+  button(formaction: "/posts/preview", formmethod: "post") { "Preview" } # keeps it
+end
+```
+
+The submitter is `event.detail.formSubmission.submitter` for Turbo's
+`turbo:submit-start`/`turbo:submit-end`, and `event.submitter` for a native
+`submit`. A submit without one (`requestSubmit()` with no button) never
+matches, so the ops run. A selector the browser cannot parse skips the binding
+(warned under `verbose_errors`). An empty or non-String value raises at render,
+and so do `once:` (a first skipped submit would leave the binding dead) and
+`shortcut:` (a key event has no submitter).
+
 **Several bindings on one element (#271).** Each `on_client` call emits one
 self-describing **binding record** — its descriptor, flags, `confirm:` and ops —
 so two calls compose through `reactive_mix` (#494: `mix` plus one `type`, below). The descriptors token-join; the records
