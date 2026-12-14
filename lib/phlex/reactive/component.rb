@@ -161,6 +161,7 @@ module Phlex
       include Lazy
       include PresenceDeclaration
       include SubscribeDeclaration
+      include ActionViewContext
 
       # ActiveSupport::Concern's bookkeeping on this module, sealed now that
       # the body has loaded (zoolutions/phlex-reactive#364).
