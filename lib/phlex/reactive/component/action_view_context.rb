@@ -3,28 +3,48 @@
 module Phlex
   module Reactive
     module Component
-      # The Rails view context while an action runs. phlex-rails hands out the
-      # view context only during a render, so a component's route helpers
-      # (Helpers::Routes reads url_options through it) raised
-      # HelpersCalledBeforeRenderError inside an action: a path built for
-      # reply.redirect, or for a component the reply renders, had to come from
-      # Rails.application.routes.url_helpers instead.
+      # Route helpers inside an action. phlex-rails' Helpers::Routes reads
+      # url_options and default_url_options through the Rails view context,
+      # which phlex-rails hands out only during a render. An action runs before
+      # any render, so `reply.redirect(article_url(@article))`, or a path passed
+      # to a component the reply renders, raised HelpersCalledBeforeRenderError.
       #
-      # While the action endpoint handles a request (Phlex::Reactive.in_action?),
-      # and only before a render, the component answers with the off-request view
-      # context, the one the reply itself renders through, which merges the
-      # request's url_options. So `bulk_path` and `invoice_url(@invoice)` work in an action
-      # and carry the requesting host. Outside a render and outside an action
-      # (a job, the console, a plain broadcast) phlex-rails still raises.
+      # During a reactive request (Phlex::Reactive.actor_request?), and only
+      # before a render, the component's view context is a RouteContext: it
+      # answers those two options from the off-request view context the reply
+      # renders through, which merges the acting request's protocol, host and
+      # port. Every other view helper still raises, because the off-request
+      # context has no session, cookies or current user and would answer them
+      # wrongly. Outside a render and outside a reactive request (a job, the
+      # console, a plain broadcast) phlex-rails raises as before.
       #
-      # Defined here, not as a url_options override, so it wins over
-      # phlex-rails' SGML in every component, whatever order the component
+      # Defined as a view_context override, not a url_options one, so it wins
+      # over phlex-rails' SGML in every component, whatever order the component
       # includes Helpers::Routes in.
       module ActionViewContext
         def view_context
-          return super if rendering? || !Phlex::Reactive.in_action?
+          return super if rendering? || !Phlex::Reactive.actor_request?
 
-          Phlex::Reactive.off_request_view_context
+          RouteContext.new(Phlex::Reactive.off_request_view_context)
+        end
+
+        # The part of a view context a route helper reads, and nothing else.
+        class RouteContext
+          def initialize(view_context)
+            @view_context = view_context
+          end
+
+          def url_options = @view_context.url_options
+          def default_url_options = @view_context.default_url_options
+
+          def method_missing(name, *)
+            raise ::Phlex::Rails::HelpersCalledBeforeRenderError,
+              "`#{name}` is a view helper, and an action runs before any render. " \
+              "Inside an action only route helpers (*_path, *_url) work; call " \
+              "other view helpers from view_template."
+          end
+
+          def respond_to_missing?(*) = false
         end
       end
     end

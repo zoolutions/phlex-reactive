@@ -3587,7 +3587,7 @@ def update(quantity:, price:) = (@item.update!(quantity:, price:); reply.streams
 | `.flash(level, content, target: …)` | append a flash; `content` is a plain string (escaped, wrapped in a level-carrying `<div>` — see [Flash levels](#flash-levels)) or a Phlex component (rendered verbatim; off-request — no Rails `flash`); target defaults to `Phlex::Reactive.flash_target` (`"flash"`) |
 | `.refused(*names)` | the reply **answers the posted values without storing them**: the client keeps the fields a morph held (`data-reactive-held`, #370), so the root's next action names them in `reactive_held_fields` again instead of saving over the other change. No names keeps every mark; names (the fields' `name` attributes) keep only those. Chain it on a morph (`reply.morph.refused`): a plain `replace` swaps the marked field out. Still a 200: no error marker, no `reactive:error` (#413) |
 | `reply.remove` | remove the element (backed by `Streamable#to_stream_remove`) |
-| `reply.redirect(url)` | client-side `Turbo.visit` (pass a `*_url`); rides a `reactive:visit` turbo-stream, not an HTTP 3xx |
+| `reply.redirect(url)` | client-side `Turbo.visit` (pass a `*_url`, built in the action with the component's own route helpers); rides a `reactive:visit` turbo-stream, not an HTTP 3xx |
 | `reply.streams(*streams)` | **partial update** — emit exactly these streams (no full-self replace) + a tiny token-only refresh, so live inputs survive; for per-field grid editing (issue #30) |
 | `.js(ops, target: …)` | also push **client DOM ops** (focus, dispatch, class/attr toggles) over a `reactive:js` stream, applied AFTER the render — `reply.morph.js(js.focus("[name=next]"))` focuses the morphed field (issue #97); a `focus`/`focus_first`/`blur` op and the ops after it land one frame later (a hidden tab: once visible), past Turbo's stream focus restore (#446) |
 | `.defer(component, placeholder:, morph:)` | take an **expensive segment off the actor's critical path** (issue #165) — the reply returns immediately and the real render streams to the SAME actor when ready; see [Deferred segments](#deferred-segments-replydefer--reactive_lazy) |
@@ -3600,6 +3600,14 @@ the rule: it deliberately skips the full-self replace (so your hand-built stream
 update only the targets you name) and refreshes the token via a tiny inert
 `reactive:token` stream instead — the token rolls forward without re-rendering
 (and clobbering) the component's live inputs.
+
+Route helpers (`*_path`, `*_url`, from phlex-rails' `Helpers::Routes`) work
+inside an action, so `reply.redirect(article_url(@article))` and a path passed to
+a component the reply renders need no `Rails.application.routes.url_helpers`. A
+`*_url` carries the acting request's protocol, host and port. Every other view
+helper still raises `HelpersCalledBeforeRenderError` until the component
+renders: an action has no real view context, and the off-request one has no
+session, cookies or current user to answer from.
 
 #### Deferred segments (`reply.defer` + `reactive_lazy`)
 

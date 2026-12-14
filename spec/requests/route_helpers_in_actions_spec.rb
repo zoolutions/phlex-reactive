@@ -3,11 +3,11 @@
 require "rails_helper"
 
 # A component's route helpers (phlex-rails' Helpers::Routes) read url_options
-# from the Rails view context, which phlex-rails only hands out while the
+# from the Rails view context, which phlex-rails hands out only while the
 # component renders. An action runs before any render, so a path built there
-# raised Phlex::Rails::HelpersCalledBeforeRenderError and the app reached for
-# Rails.application.routes.url_helpers instead. During an action the component
-# now uses the off-request view context, bound to the acting request.
+# raised Phlex::Rails::HelpersCalledBeforeRenderError. During a reactive
+# request the component answers route helpers from the acting request; every
+# other view helper still raises until render.
 RSpec.describe "Route helpers inside an action", type: :request do
   it "builds a path in the action" do
     post_action(RouteInActionComponent, act: "go")
@@ -25,15 +25,34 @@ RSpec.describe "Route helpers inside an action", type: :request do
     expect(response.body).to include("http://yoga.test/counter")
   end
 
-  it "reports whether an action is being handled" do
-    expect(Phlex::Reactive.in_action?).to be(false)
-    Phlex::Reactive.with_url_options({ host: "yoga.test" }) do
-      expect(Phlex::Reactive.in_action?).to be(true)
+  describe "during a reactive request, before a render" do
+    around { |example| Phlex::Reactive.with_url_options({ host: "yoga.test" }) { example.run } }
+
+    it "answers route helpers whatever order the component includes Routes in" do
+      routes_first = Class.new(ApplicationComponent) do
+        include Phlex::Rails::Helpers::Routes
+        include Phlex::Reactive::Component
+      end
+
+      expect(routes_first.new.counter_path).to eq("/counter")
+      expect(RouteInActionComponent.new.counter_url).to eq("http://yoga.test/counter")
     end
-    expect(Phlex::Reactive.in_action?).to be(false)
+
+    it "still refuses every other view helper" do
+      expect { RouteInActionComponent.new.view_context.session }
+        .to raise_error(Phlex::Rails::HelpersCalledBeforeRenderError, /`session` is a view helper/)
+    end
   end
 
-  it "still refuses view helpers outside both a render and an action" do
+  it "reports whether an actor's reactive request is being handled" do
+    expect(Phlex::Reactive.actor_request?).to be(false)
+    Phlex::Reactive.with_url_options({ host: "yoga.test" }) do
+      expect(Phlex::Reactive.actor_request?).to be(true)
+    end
+    expect(Phlex::Reactive.actor_request?).to be(false)
+  end
+
+  it "still refuses view helpers outside both a render and a reactive request" do
     expect { RouteInActionComponent.new.counter_path }
       .to raise_error(Phlex::Rails::HelpersCalledBeforeRenderError)
   end
