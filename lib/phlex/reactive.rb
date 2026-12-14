@@ -1184,6 +1184,14 @@ module Phlex
         Thread.current[:phlex_reactive_url_options]
       end
 
+      # Whether a phlex-reactive request is being handled on this thread: an
+      # action, or the defer endpoint. Both thread the actor's url_options
+      # (with_url_options), so this reads them. A broadcast fired inside the
+      # action clears them for its render, and so answers false there.
+      def in_action?
+        !current_url_options.nil?
+      end
+
       # Thread `options` for the block, restoring the previous value after.
       # `nil` CLEARS the actor options — the broadcast render uses this to keep
       # a broadcast fired inside an action on process defaults (subscribers can

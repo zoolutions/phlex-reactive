@@ -25,6 +25,14 @@ RSpec.describe "Route helpers inside an action", type: :request do
     expect(response.body).to include("http://yoga.test/counter")
   end
 
+  it "reports whether an action is being handled" do
+    expect(Phlex::Reactive.in_action?).to be(false)
+    Phlex::Reactive.with_url_options({ host: "yoga.test" }) do
+      expect(Phlex::Reactive.in_action?).to be(true)
+    end
+    expect(Phlex::Reactive.in_action?).to be(false)
+  end
+
   it "still refuses view helpers outside both a render and an action" do
     expect { RouteInActionComponent.new.counter_path }
       .to raise_error(Phlex::Rails::HelpersCalledBeforeRenderError)
