@@ -7,6 +7,7 @@
 class RouteInActionComponent < ApplicationComponent
   include Phlex::Reactive::Component
   include Phlex::Rails::Helpers::Routes
+  include Phlex::Rails::Helpers::URLFor
 
   reactive_state :target
 

@@ -11,8 +11,8 @@ module Phlex
       #
       # During a reactive request (Phlex::Reactive.actor_request?), and only
       # before a render, the component's view context is a RouteContext: it
-      # answers those two options from the off-request view context the reply
-      # renders through, which merges the acting request's protocol, host and
+      # answers those two options and url_for from the off-request view context
+      # the reply renders through, which merges the acting request's protocol, host and
       # port. Every other view helper still raises, because the off-request
       # context has no session, cookies or current user and would answer them
       # wrongly. Outside a render and outside a reactive request (a job, the
@@ -28,7 +28,9 @@ module Phlex
           RouteContext.new(Phlex::Reactive.off_request_view_context)
         end
 
-        # The part of a view context a route helper reads, and nothing else.
+        # The part of a view context a route helper reads, and nothing else:
+        # the two options the *_path / *_url helpers read, and url_for (phlex-rails'
+        # Helpers::URLFor sends it here whole).
         class RouteContext
           def initialize(view_context)
             @view_context = view_context
@@ -36,11 +38,12 @@ module Phlex
 
           def url_options = @view_context.url_options
           def default_url_options = @view_context.default_url_options
+          def url_for(...) = @view_context.url_for(...)
 
           def method_missing(name, *)
             raise ::Phlex::Rails::HelpersCalledBeforeRenderError,
               "`#{name}` is a view helper, and an action runs before any render. " \
-              "Inside an action only route helpers (*_path, *_url) work; call " \
+              "Inside an action only route helpers (*_path, *_url, url_for) work; call " \
               "other view helpers from view_template."
           end
 

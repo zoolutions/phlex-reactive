@@ -38,6 +38,13 @@ RSpec.describe "Route helpers inside an action", type: :request do
       expect(RouteInActionComponent.new.counter_url).to eq("http://yoga.test/counter")
     end
 
+    it "answers url_for, the route helper that takes a record or a hash" do
+      component = RouteInActionComponent.new
+
+      expect(component.url_for(controller: "/demos", action: "counter", only_path: true)).to eq("/counter")
+      expect(component.url_for(controller: "/demos", action: "counter", only_path: false)).to eq("http://yoga.test/counter")
+    end
+
     it "still refuses every other view helper" do
       expect { RouteInActionComponent.new.view_context.session }
         .to raise_error(Phlex::Rails::HelpersCalledBeforeRenderError, /`session` is a view helper/)
