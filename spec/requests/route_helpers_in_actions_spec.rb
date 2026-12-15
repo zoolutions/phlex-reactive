@@ -25,6 +25,17 @@ RSpec.describe "Route helpers inside an action", type: :request do
     expect(response.body).to include("http://yoga.test/counter")
   end
 
+  it "uses each request's own host when one thread handles two requests in a row" do
+    host! "yoga.test"
+    post_action(RouteInActionComponent, payload: { "s" => { "target" => nil } }, act: "remember")
+    expect(response.body).to include("http://yoga.test/counter")
+
+    host! "other.test"
+    post_action(RouteInActionComponent, payload: { "s" => { "target" => nil } }, act: "remember")
+    expect(response.body).to include("http://other.test/counter")
+    expect(response.body).not_to include("yoga.test")
+  end
+
   describe "during a reactive request, before a render" do
     around { |example| Phlex::Reactive.with_url_options({ host: "yoga.test" }) { example.run } }
 

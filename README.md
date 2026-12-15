@@ -3608,8 +3608,7 @@ a component the reply renders need no `Rails.application.routes.url_helpers`. A
 `*_url` carries the acting request's protocol, host and port. Every other view
 helper still raises `HelpersCalledBeforeRenderError` until the component
 renders: an action has no real view context, and the off-request one has no
-session, cookies or current user to answer from. A `*_url` built this way holds
-the acting user's host, so pass a `*_path` to anything you broadcast, enqueue or mail.
+session, cookies or current user to answer from.
 
 #### Deferred segments (`reply.defer` + `reactive_lazy`)
 
