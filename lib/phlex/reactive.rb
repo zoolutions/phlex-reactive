@@ -1197,6 +1197,15 @@ module Phlex
         Thread.current[:phlex_reactive_url_options] = previous
       end
 
+      # Whether this fiber is handling a reactive request for an actor (issue
+      # #507): an action, a defer, a lazy load (__materialize) or a fragment.
+      # Each threads the actor's url_options (with_url_options), so this reads
+      # them. A broadcast fired inside the action clears them for its render
+      # (subscribers can be on other hosts), and so answers false there.
+      def actor_request?
+        !current_url_options.nil?
+      end
+
       # The url_options trio derived from a live request. `port` is optional_port
       # — nil on the default port — and is INCLUDED even when nil so a
       # default-port request clears any configured default port rather than

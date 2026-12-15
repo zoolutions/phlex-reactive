@@ -142,6 +142,13 @@ RSpec.describe Phlex::Reactive::TestHelpers do
       end
     end
 
+    # Issue #507: run_reactive threads the request settings the endpoint threads.
+    context "with a route helper in the action" do
+      it "builds the path as the endpoint does" do
+        expect(run_reactive(RouteInActionComponent.new, :go).redirect_url).to eq("/counter")
+      end
+    end
+
     # Issue #370: held: stands in for the X-Reactive-Held header, filtered the
     # same way (to the action's declared params).
     context "with held:" do

@@ -90,7 +90,8 @@ module Views
                 plain 'Calling the method directly (above) skips what the real endpoint enforces. '
                 code { 'run_reactive' }
                 plain ' runs the action through the SAME contract — default-deny, the signed identity '
-                plain 'round-trip (the record is re-found), schema coercion — with no HTTP, and returns a '
+                plain 'round-trip (the record is re-found), schema coercion, the request settings route '
+                plain 'helpers need — with no HTTP, and returns a '
                 code { 'Result' }
                 plain ' you assert on. So a unit test can\'t pass on a component that would fail a real click.'
               end

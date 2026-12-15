@@ -329,6 +329,7 @@ module Views
             end
 
             # the slug changed → redirect the browser
+            # (route helpers in an action need include Phlex::Reactive::RoutesBeforeRender)
             def publish
               @article.publish!
               reply.redirect(article_url(@article))

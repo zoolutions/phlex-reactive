@@ -173,6 +173,7 @@ module Phlex
     def self.with_connection_id: [T] (String? connection_id) { () -> T } -> T
     def self.current_url_options: () -> Hash[Symbol, untyped]?
     def self.with_url_options: [T] (Hash[Symbol, untyped]? options) { () -> T } -> T
+    def self.actor_request?: () -> bool
     def self.url_options_for: (untyped request) -> Hash[Symbol, untyped]
     def self.current_defer_binding: () -> String?
     def self.with_defer_binding: [T] (String? binding) { () -> T } -> T
