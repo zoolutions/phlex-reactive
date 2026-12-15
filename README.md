@@ -3558,7 +3558,7 @@ def rename(title:)
 end
 
 def approve   = (@row.approve!; reply.remove)          # drop the element
-def publish   = (@article.publish!; reply.redirect(article_url(@article)))  # slug changed → Turbo.visit
+def publish   = (@article.publish!; reply.redirect(article_url(@article)))  # slug changed → Turbo.visit (needs RoutesBeforeRender)
 def add(item:) = reply.replace.stream(Totals.update(@order))               # multi-stream
 
 # Per-field reactive editing (a "spreadsheet" grid): a debounced save fires
@@ -3587,7 +3587,7 @@ def update(quantity:, price:) = (@item.update!(quantity:, price:); reply.streams
 | `.flash(level, content, target: …)` | append a flash; `content` is a plain string (escaped, wrapped in a level-carrying `<div>` — see [Flash levels](#flash-levels)) or a Phlex component (rendered verbatim; off-request — no Rails `flash`); target defaults to `Phlex::Reactive.flash_target` (`"flash"`) |
 | `.refused(*names)` | the reply **answers the posted values without storing them**: the client keeps the fields a morph held (`data-reactive-held`, #370), so the root's next action names them in `reactive_held_fields` again instead of saving over the other change. No names keeps every mark; names (the fields' `name` attributes) keep only those. Chain it on a morph (`reply.morph.refused`): a plain `replace` swaps the marked field out. Still a 200: no error marker, no `reactive:error` (#413) |
 | `reply.remove` | remove the element (backed by `Streamable#to_stream_remove`) |
-| `reply.redirect(url)` | client-side `Turbo.visit` (pass a `*_url`, built in the action with the component's own route helpers); rides a `reactive:visit` turbo-stream, not an HTTP 3xx |
+| `reply.redirect(url)` | client-side `Turbo.visit` (pass a `*_url`; to build it in the action, include `Phlex::Reactive::RoutesBeforeRender`, see [Route helpers in an action](#route-helpers-in-an-action--routesbeforerender)); rides a `reactive:visit` turbo-stream, not an HTTP 3xx |
 | `reply.streams(*streams)` | **partial update** — emit exactly these streams (no full-self replace) + a tiny token-only refresh, so live inputs survive; for per-field grid editing (issue #30) |
 | `.js(ops, target: …)` | also push **client DOM ops** (focus, dispatch, class/attr toggles) over a `reactive:js` stream, applied AFTER the render — `reply.morph.js(js.focus("[name=next]"))` focuses the morphed field (issue #97); a `focus`/`focus_first`/`blur` op and the ops after it land one frame later (a hidden tab: once visible), past Turbo's stream focus restore (#446) |
 | `.defer(component, placeholder:, morph:)` | take an **expensive segment off the actor's critical path** (issue #165) — the reply returns immediately and the real render streams to the SAME actor when ready; see [Deferred segments](#deferred-segments-replydefer--reactive_lazy) |
@@ -3601,14 +3601,27 @@ update only the targets you name) and refreshes the token via a tiny inert
 `reactive:token` stream instead — the token rolls forward without re-rendering
 (and clobbering) the component's live inputs.
 
-Include `Phlex::Reactive::RoutesBeforeRender` and route helpers (`*_path`, `*_url`
-and `url_for`, from phlex-rails' `Helpers::Routes` and `Helpers::URLFor`) work
-before the component renders, so `reply.redirect(article_url(@article))` and a path passed to
-a component the reply renders need no `Rails.application.routes.url_helpers`. A
-`*_url` carries the acting request's protocol, host and port. Every other view
-helper still raises `HelpersCalledBeforeRenderError` until the component
-renders: an action has no real view context, and the off-request one has no
-session, cookies or current user to answer from.
+#### Route helpers in an action — `RoutesBeforeRender`
+
+phlex-rails hands a component the Rails view context only while it renders, so
+a route helper in an action raises `HelpersCalledBeforeRenderError` (#507).
+Include the module and `*_path`, `*_url` and `url_for` work before the
+component renders, while phlex-reactive handles a request:
+
+```ruby
+class ArticleRow < ApplicationComponent
+  include Phlex::Reactive::Component
+  include Phlex::Rails::Helpers::Routes
+  include Phlex::Reactive::RoutesBeforeRender
+
+  def publish = (@article.publish!; reply.redirect(article_url(@article)))
+end
+```
+
+A `*_url` carries the acting request's protocol, host and port. Every other view
+helper still raises until the component renders: an action has no real view
+context, and the off-request one has no session, cookies or current user to
+answer from.
 
 #### Deferred segments (`reply.defer` + `reactive_lazy`)
 
@@ -5134,7 +5147,8 @@ end
 SAME contract the endpoint enforces — default-deny, the signed identity
 round-trip (a record-backed component's row is re-found), schema coercion, the
 transaction wrapper (skipped for a `transaction: false` action, as at the
-endpoint) — with no HTTP, and returns a `Result`. So a unit test can't
+endpoint), the request settings route helpers need (issue #507) — with no HTTP,
+and returns a `Result`. So a unit test can't
 pass on a component that would fail a real click:
 
 ```ruby

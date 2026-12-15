@@ -8,6 +8,16 @@ require "rails_helper"
 # process defaults; the broadcast render clears it (subscribers can be on
 # different hosts).
 RSpec.describe "Phlex::Reactive url_options threading (issue #232)" do
+  describe ".actor_request? (issue #507)" do
+    it "is true only inside with_url_options" do
+      expect(Phlex::Reactive.actor_request?).to be(false)
+      Phlex::Reactive.with_url_options({ host: "yoga.test" }) do
+        expect(Phlex::Reactive.actor_request?).to be(true)
+      end
+      expect(Phlex::Reactive.actor_request?).to be(false)
+    end
+  end
+
   describe ".with_url_options / .current_url_options" do
     it "defaults to nil (off-request renders keep process defaults)" do
       expect(Phlex::Reactive.current_url_options).to be_nil

@@ -2,7 +2,7 @@
 
 module Phlex
   module Reactive
-    # Route helpers before render, opt-in. phlex-rails' Helpers::Routes reads
+    # Route helpers before render, opt-in (issue #507). phlex-rails' Helpers::Routes reads
     # url_options and default_url_options through the Rails view context,
     # which phlex-rails hands out only during a render. An action runs before
     # any render, so `reply.redirect(article_url(@article))`, or a path passed

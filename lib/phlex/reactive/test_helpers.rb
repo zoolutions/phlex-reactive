@@ -95,6 +95,8 @@ module Phlex
       #      `transaction: false` (issue #481), as at the endpoint.
       #   5. authorization — a registered authorization error RAISES (the endpoint
       #      maps it to 403; a unit test asserts the real exception).
+      #   6. request settings — the action runs inside with_url_options, as at the
+      #      endpoint (issue #507), so route helpers answer in the action itself.
       #
       # `held:` stands in for the X-Reactive-Held header (issue #370): the field
       # names a morph held over a changed server value, filtered to the action's
@@ -111,10 +113,11 @@ module Phlex
         coerced = action_def.schema.coerce(stringify_params(params))
 
         held_fields = Phlex::Reactive::HeldFields.parse(Array(held).map(&:to_s).to_json, action_def)
-        # The request settings the action endpoint threads (with_url_options), so
-        # route helpers answer in the action as they do over HTTP
-        # (Phlex::Reactive::RoutesBeforeRender).
-        url_options = { host: "www.example.com", protocol: "http://", port: nil }
+        # Request settings for the action itself, as the endpoint threads them
+        # (issue #507). example.org is Rails' default host for a render outside a
+        # request, which the reply drawn later (Result#streams) uses, so the action
+        # and the reply agree on the host; an app's default_url_options win.
+        url_options = { host: "example.org", protocol: "http://", port: nil }
           .merge(::Rails.application.routes.default_url_options.symbolize_keys)
         returned = Phlex::Reactive.with_url_options(url_options) do
           Phlex::Reactive::HeldFields.with(held_fields) { run_reactive_action(rebuilt, action_def, coerced) }

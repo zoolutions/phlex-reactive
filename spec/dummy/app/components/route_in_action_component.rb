@@ -1,10 +1,9 @@
 # frozen_string_literal: true
 
-# Fixture: an action that builds paths with the component's own route
-# helpers (phlex-rails' Helpers::Routes), before any render, through
-# Phlex::Reactive::RoutesBeforeRender. `Routes` is included AFTER
-# Phlex::Reactive::Component on purpose: the helpers must work whatever the
-# include order.
+# Exercises Phlex::Reactive::RoutesBeforeRender (issue #507): an action that
+# builds paths with the component's own route helpers before any render.
+# `Routes` is included AFTER Phlex::Reactive::Component on purpose: the
+# helpers must work whatever the include order.
 class RouteInActionComponent < ApplicationComponent
   include Phlex::Reactive::Component
   include Phlex::Rails::Helpers::Routes
