@@ -111,7 +111,14 @@ module Phlex
         coerced = action_def.schema.coerce(stringify_params(params))
 
         held_fields = Phlex::Reactive::HeldFields.parse(Array(held).map(&:to_s).to_json, action_def)
-        returned = Phlex::Reactive::HeldFields.with(held_fields) { run_reactive_action(rebuilt, action_def, coerced) }
+        # The request settings the action endpoint threads (with_url_options), so
+        # route helpers answer in the action as they do over HTTP
+        # (Phlex::Reactive::RoutesBeforeRender).
+        url_options = { host: "www.example.com", protocol: "http://", port: nil }
+          .merge(::Rails.application.routes.default_url_options.symbolize_keys)
+        returned = Phlex::Reactive.with_url_options(url_options) do
+          Phlex::Reactive::HeldFields.with(held_fields) { run_reactive_action(rebuilt, action_def, coerced) }
+        end
         Result.new(returned:, component: rebuilt)
       end
 

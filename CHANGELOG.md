@@ -6,17 +6,17 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Fixed
+### Added
 
-- **Route helpers work inside an action.** A component's `*_path` and `*_url`
-  (phlex-rails' `Helpers::Routes`) raised `HelpersCalledBeforeRenderError` in an
-  action, because phlex-rails hands out the view context only during a render;
-  the README's own `reply.redirect(article_url(@article))` did not run. During a
-  reactive request, before a render, the component now answers `url_options`,
-  `default_url_options` and `url_for` from the off-request view context, with the acting
-  request's protocol, host and port merged in. Any other view helper still
-  raises there. `Phlex::Reactive.actor_request?` says whether an actor's
-  reactive request (an action or the defer endpoint) is being handled.
+- **`Phlex::Reactive::RoutesBeforeRender`: route helpers before render.** A
+  component's `*_path`, `*_url` and `url_for` raised `HelpersCalledBeforeRenderError`
+  in an action, because phlex-rails hands out the view context only during a
+  render; the README's own `reply.redirect(article_url(@article))` did not run.
+  Include this module and, while phlex-reactive handles a request, route helpers
+  answer before render with the acting request's protocol, host and port. Any
+  other view helper still raises. `run_reactive` sets the same request settings.
+- **`Phlex::Reactive.actor_request?`.** Whether phlex-reactive is handling a
+  request on this fiber: an action, a defer, a lazy load or a fragment.
 
 ## [1.0.0] - 2026-12-11
 

@@ -1184,11 +1184,11 @@ module Phlex
         Thread.current[:phlex_reactive_url_options]
       end
 
-      # Whether this thread is handling a reactive request for an actor: an
-      # action, or the defer endpoint. Both thread the actor's url_options
-      # (with_url_options), so this reads them. A broadcast fired inside the
-      # action clears them for its render (subscribers can be on other hosts),
-      # and so answers false there.
+      # Whether this fiber is handling a reactive request for an actor: an
+      # action, a defer, a lazy load (__materialize) or a fragment. Each threads
+      # the actor's url_options (with_url_options), so this reads them. A
+      # broadcast fired inside the action clears them for its render
+      # (subscribers can be on other hosts), and so answers false there.
       def actor_request?
         !current_url_options.nil?
       end

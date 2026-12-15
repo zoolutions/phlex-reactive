@@ -3601,14 +3601,15 @@ update only the targets you name) and refreshes the token via a tiny inert
 `reactive:token` stream instead — the token rolls forward without re-rendering
 (and clobbering) the component's live inputs.
 
-Route helpers (`*_path`, `*_url` and `url_for`, from phlex-rails' `Helpers::Routes`
-and `Helpers::URLFor`) work
-inside an action, so `reply.redirect(article_url(@article))` and a path passed to
+Include `Phlex::Reactive::RoutesBeforeRender` and route helpers (`*_path`, `*_url`
+and `url_for`, from phlex-rails' `Helpers::Routes` and `Helpers::URLFor`) work
+before the component renders, so `reply.redirect(article_url(@article))` and a path passed to
 a component the reply renders need no `Rails.application.routes.url_helpers`. A
 `*_url` carries the acting request's protocol, host and port. Every other view
 helper still raises `HelpersCalledBeforeRenderError` until the component
 renders: an action has no real view context, and the off-request one has no
-session, cookies or current user to answer from.
+session, cookies or current user to answer from. A `*_url` built this way holds
+the acting user's host, so pass a `*_path` to anything you broadcast, enqueue or mail.
 
 #### Deferred segments (`reply.defer` + `reactive_lazy`)
 

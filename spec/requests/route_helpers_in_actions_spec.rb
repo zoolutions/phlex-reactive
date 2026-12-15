@@ -32,6 +32,7 @@ RSpec.describe "Route helpers inside an action", type: :request do
       routes_first = Class.new(ApplicationComponent) do
         include Phlex::Rails::Helpers::Routes
         include Phlex::Reactive::Component
+        include Phlex::Reactive::RoutesBeforeRender
       end
 
       expect(routes_first.new.counter_path).to eq("/counter")
@@ -57,6 +58,21 @@ RSpec.describe "Route helpers inside an action", type: :request do
       expect(Phlex::Reactive.actor_request?).to be(true)
     end
     expect(Phlex::Reactive.actor_request?).to be(false)
+  end
+
+  it "leaves a component without the module as phlex-rails has it" do
+    plain = Class.new(ApplicationComponent) do
+      include Phlex::Rails::Helpers::Routes
+      include Phlex::Reactive::Component
+    end
+
+    Phlex::Reactive.with_url_options({ host: "yoga.test" }) do
+      expect { plain.new.counter_path }.to raise_error(Phlex::Rails::HelpersCalledBeforeRenderError)
+    end
+  end
+
+  it "answers route helpers in an action run through run_reactive" do
+    expect(run_reactive(RouteInActionComponent.new, :go).redirect_url).to eq("/counter")
   end
 
   it "still refuses view helpers outside both a render and a reactive request" do
