@@ -6,6 +6,11 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **CI tests against Ruby 4.1** (the unit, request and generator specs in
+  `main.yml`, and the pre-release matrix in `release.yml`), next to 3.4 and 4.0.
+
 ## [1.0.0] - 2026-12-11
 
 The 1.0 release: 1.0.0.rc1 plus `on_client(..., except_submitter:)`.
