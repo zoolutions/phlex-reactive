@@ -11,6 +11,12 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **CI tests against Ruby 4.1** (the unit, request and generator specs in
   `main.yml`, and the pre-release matrix in `release.yml`), next to 3.4 and 4.0.
 
+### Changed
+
+- **The gem's own bundle tracks Phlex 3.1.0**, the released version, instead of
+  3.0.0.beta2. An app no longer has to ask Bundler for a prerelease to use
+  Phlex 3; the gemspec still takes `phlex-rails >= 2.0, < 4`.
+
 ## [1.0.0] - 2026-12-11
 
 The 1.0 release: 1.0.0.rc1 plus `on_client(..., except_submitter:)`.

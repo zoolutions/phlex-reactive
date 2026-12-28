@@ -247,13 +247,13 @@ GEM
       connection_pool (~> 2.4)
       pg (~> 1.5)
       zeitwerk (~> 2.6)
-    phlex (3.0.0.beta2)
+    phlex (3.1.0)
       erb (>= 5.0.2)
       rake (>= 13.0)
       refract (~> 2.0.0)
       zeitwerk (~> 2.7)
-    phlex-rails (3.0.0.beta2)
-      phlex (~> 3.0.0.beta2)
+    phlex-rails (3.1.0)
+      phlex (~> 3.1.0)
       railties (>= 8.0, < 9)
       zeitwerk (~> 2.7)
     playwright-ruby-client (1.64.0)
@@ -431,7 +431,7 @@ DEPENDENCIES
   memory_profiler (~> 1.0)
   pg (~> 1.5)
   pgbus (>= 0.20.1)
-  phlex-rails (>= 3.0.0.beta2, < 4)
+  phlex-rails (>= 3.0, < 4)
   phlex-reactive!
   playwright-ruby-client (~> 1.64.0)
   puma
@@ -471,6 +471,7 @@ CHECKSUMS
   benchmark-ips (2.15.1) sha256=07a1a9f3c6105ecaf68c174fc3fbcddd71a0e9ada6236ae03093a0dcfd812d59
   bigdecimal (4.1.3) sha256=61ebe1e5e559bdc3cc6f2c0ee7f427321fc838f59611c294356eb04d6e21cf66
   builder (3.3.0) sha256=497918d2f9dca528fdca4b88d84e4ef4387256d984b8154e9d5d3fe5a9c8835f
+  bundler (4.0.26) sha256=c003439311340ad9156e8a597fd72b477fb4684d102f2f1d9ee68ce4ea39c038
   capybara (3.40.0) sha256=42dba720578ea1ca65fd7a41d163dd368502c191804558f6e0f71b391054aeef
   capybara-playwright-driver (0.5.13) sha256=68c7ae3e98dd9e044ff964aa1d975dc924745cd7d433e8665f6109597a30d78c
   concurrent-ruby (1.3.8) sha256=b2f1be836e968ccc78ccfce277ea79c72a88633f22306782c16ff23fb415d1e1
@@ -536,8 +537,8 @@ CHECKSUMS
   pg (1.7.0-x86_64-linux) sha256=d0a24f448b3c874c8b2658d4efbbbefce7315c228ede84f6f6f42089d1d704b6
   pgbus (0.20.1) sha256=c15a808f26138cb27873417e469d27dcd1dd763d514a6b960cac14a2c8a07169
   pgmq-ruby (0.7.1) sha256=d5057dd16fb2bc2668978a942809749b4a27092ff92c904fc96ebab5ebc418f5
-  phlex (3.0.0.beta2) sha256=51553e5be14ba6e233251d3b62b39fca7e0401e19c911d5a6416cc75751ec0b3
-  phlex-rails (3.0.0.beta2) sha256=0fef74dc4c85dc72c0d07816a5b71feadf56709936fde38573f66d8123fbe540
+  phlex (3.1.0) sha256=842539e23f9329dfd59e57bf54d9bb0154e07e1190d276b36e714d9d941ae91b
+  phlex-rails (3.1.0) sha256=c428425dd51f849ff9f6a007c939685e407f7f079f23f9c989c64d2e383def77
   phlex-reactive (1.0.0)
   playwright-ruby-client (1.64.0) sha256=a30df6435a26a09dccb664260e1aaed49de2c2d97a67c7ee7b03ab84755af755
   pp (0.6.4) sha256=dfcb0fce700c41456265922884f9fe195d7fbb0674a3578e6c0f69588e82b570
